@@ -16,11 +16,17 @@ The dev stack on the same box is separate: its mongod is on 27018 and its backen
 
 ## Day to day
 
+**Pushing to `main` on GitHub deploys it within about a minute.** cron runs `deploy/auto-deploy.sh` every minute as your user, and it deploys `origin/main` whenever that has moved. A push that fails to build never goes live. A push that builds but whose API won't start is rolled back to the previous version automatically. A failed commit isn't retried; the next push is.
+
 ```bash
-bash deploy/deploy.sh                # build HEAD and put it live (no sudo needed)
+tail -f ~/.local/state/pokerflow/auto-deploy.log   # what auto-deploy did
+bash deploy/deploy.sh                # deploy the checked-out HEAD by hand (no sudo needed)
+bash deploy/deploy.sh <commit>       # deploy any commit, e.g. to roll back
 journalctl -u poker-backend -f       # API logs
 cat /srv/pokerflow/REVISION          # which commit is live
 ```
+
+To pause auto-deploy, comment out the `auto-deploy.sh` line with `crontab -e`.
 
 ## First-time setup
 

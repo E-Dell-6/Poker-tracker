@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Build the committed HEAD and put it live. Run as yourself, not with sudo:
+# Build a commit and put it live. Run as yourself, not with sudo:
 #
-#   bash deploy/deploy.sh
+#   bash deploy/deploy.sh               # the checked-out HEAD
+#   bash deploy/deploy.sh origin/main   # any commit, branch or tag
 #
-# Only committed code is deployed (git archive HEAD), so what's live always
-# matches a commit. /srv/pokerflow/REVISION records which one.
+# Pushing to main runs this automatically (deploy/auto-deploy.sh).
+# Only committed code is deployed (git archive), so what's live always
+# matches a commit. /srv/pokerflow/REVISION records its full hash.
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,14 +19,18 @@ API_LOCAL=http://127.0.0.1:5000   # PORT in /etc/pokerflow/backend.env
 if [[ -s "$HOME/.nvm/nvm.sh" ]]; then . "$HOME/.nvm/nvm.sh"; fi
 
 cd "$REPO"
-REV=$(git rev-parse --short HEAD)
-[[ -z $(git status --porcelain) ]] || echo "Note: uncommitted changes are NOT included. Deploying $REV."
+REF=${1:-HEAD}
+REV=$(git rev-parse --verify "$REF^{commit}")
+SHORT=${REV:0:7}
+if [[ $REF == HEAD && -n $(git status --porcelain) ]]; then
+  echo "Note: uncommitted changes are NOT included. Deploying $SHORT."
+fi
 
 BUILD=$(mktemp -d)
 trap 'rm -rf "$BUILD"' EXIT
-git archive HEAD | tar -x -C "$BUILD"
+git archive "$REV" | tar -x -C "$BUILD"
 
-echo "==> Building frontend ($REV)"
+echo "==> Building frontend ($SHORT)"
 ( cd "$BUILD/poker-frontend"
   npm ci --no-audit --no-fund
   VITE_API_URL=$API_URL npm run build )
@@ -48,7 +54,7 @@ sudo systemctl restart poker-backend
 # before deciding it's healthy.
 sleep 4
 if systemctl is-active -q poker-backend && curl -s -o /dev/null "$API_LOCAL/"; then
-  echo "Live: $REV"
+  echo "Live: $SHORT"
 else
   echo "poker-backend did not come up. Last log lines:" >&2
   journalctl -u poker-backend -n 30 --no-pager >&2 || true
