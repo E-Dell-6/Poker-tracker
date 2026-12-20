@@ -1,0 +1,41 @@
+# PokerFlow API. Installed to /etc/systemd/system by deploy/setup-server.sh.
+#   logs:    journalctl -u poker-backend -f
+#   restart: sudo systemctl restart poker-backend
+
+[Unit]
+Description=PokerFlow API (api.pokerflow.live)
+After=network.target mongod.service
+Wants=mongod.service
+
+[Service]
+Type=simple
+User=pokerflow
+Group=pokerflow
+WorkingDirectory=/srv/pokerflow/poker-backend
+# NODE_ENV lives here rather than in the env file because config/origins.js
+# keeps localhost:5173 in the allowlist unless it is exactly "production".
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/pokerflow/backend.env
+ExecStart=/usr/bin/node src/server.js
+# If mongod isn't up yet at boot, connectDB exits(1) and this brings it back.
+Restart=on-failure
+RestartSec=5
+
+# Sandboxing. ProtectSystem=strict makes the whole filesystem read-only for
+# this service except ReadWritePaths. uploads/ is a symlink into
+# /var/lib/pokerflow, so this one path covers profile images and import
+# staging. Anything new the app writes to must live under it. See
+# IMPORT_STAGING_FIX.md for how a missing path fails silently.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pokerflow
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

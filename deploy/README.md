@@ -1,0 +1,51 @@
+# Hosting PokerFlow on the VPS
+
+This VPS is 64.68.204.223 (Ubuntu 24.04). The live layout:
+
+| What | Where |
+|---|---|
+| SPA (pokerflow.live, www) | nginx serves `/srv/pokerflow/www` |
+| API (api.pokerflow.live) | nginx → `poker-backend.service` on 127.0.0.1:5000, runs as `pokerflow` |
+| Database | `mongod.service`, 127.0.0.1:27017 only |
+| Secrets | `/etc/pokerflow/backend.env` (root, 600) |
+| Uploaded images, import staging | `/var/lib/pokerflow/` |
+| Backups | `/var/backups/pokerflow/`, nightly at 03:30, kept 14 days |
+| TLS | Let's Encrypt, auto-renewed by `certbot.timer` |
+
+The dev stack on the same box is separate: its mongod is on 27018 and its backend on 1111.
+
+## Day to day
+
+```bash
+bash deploy/deploy.sh                # build HEAD and put it live (no sudo needed)
+journalctl -u poker-backend -f       # API logs
+cat /srv/pokerflow/REVISION          # which commit is live
+```
+
+## First-time setup
+
+Run these from `~/projects/poker-tracker`, in your own SSH terminal, because sudo asks for a password.
+
+1. **Set up this server:** `sudo bash deploy/setup-server.sh`
+2. **Fill in the email settings:** `sudoedit /etc/pokerflow/backend.env` (`SMTP_USER`, `SMTP_PASS`, `SENDER_EMAIL`).
+3. **Deploy:** `bash deploy/deploy.sh`
+4. **Smoke-test before touching DNS.** The certificate is self-signed for now, hence `-k`. Run these from your own computer too: that also proves the provider's firewall lets ports 80 and 443 through.
+   ```bash
+   curl -k --resolve pokerflow.live:443:64.68.204.223 https://pokerflow.live/ | head -5
+   curl -k --resolve api.pokerflow.live:443:64.68.204.223 https://api.pokerflow.live/api/share/x
+   ```
+   Expect the start of the HTML page, then `{"error":"Hand not found or link has expired."}` (the API answered and the database is up).
+5. **Point DNS here.** In Spaceship, set the A records for `@`, `www` and `api` to `64.68.204.223`, and delete any AAAA records for them. To check:
+   ```bash
+   for d in pokerflow.live www.pokerflow.live api.pokerflow.live; do dig +short A $d @launch1.spaceship.net; done
+   ```
+6. **Get the real certificate** as soon as all three show the new IP: `sudo bash deploy/enable-https.sh`. Until it runs, browsers reaching this server get a certificate error. If certbot fails right after the DNS change, wait about 10 minutes and re-run it.
+
+## Restoring a database dump
+
+On a dump made with `mongodump --db=<name> --gzip --archive=<file>`:
+```bash
+mongorestore --gzip --archive=<file> --drop
+sudo systemctl restart poker-backend
+```
+`MONGO_URI` in `backend.env` must use the same database name.
