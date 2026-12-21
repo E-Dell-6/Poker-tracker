@@ -28,6 +28,8 @@ function mockFetch({ activeJob = null, statuses = [] } = {}) {
 
     if (u.includes('/api/user/data')) return json({ success: true, userData: { name: 'Test User' } });
     if (u.includes('/api/imports/active')) return json({ job: activeJob });
+    // The "save players?" review (PlayerReviewDialog) - nothing pending.
+    if (u.includes('/api/imports/player-review')) return json({ review: null });
     if (u.includes('/api/imports/')) return json(queue.length > 1 ? queue.shift() : queue[0]);
     // Sidebar polling, session lists, stats - an empty result none of them
     // error out on.

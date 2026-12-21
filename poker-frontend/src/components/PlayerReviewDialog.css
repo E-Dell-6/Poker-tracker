@@ -1,0 +1,98 @@
+/* "Save players from your import?" - see PlayerReviewDialog.jsx. */
+
+.player-review-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.player-review-bulk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.player-review-count {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  /* The modal body scrolls too; capping the list keeps the search and
+     the bulk buttons in view on a long import. */
+  max-height: min(420px, 50dvh);
+  overflow-y: auto;
+}
+
+.player-review-list li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.player-review-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.player-review-row:hover {
+  background: var(--color-surface-2);
+}
+
+.player-review-row input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.player-review-row:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.player-review-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.player-review-sites {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.player-review-hands {
+  min-width: 80px;
+  text-align: right;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-review-empty {
+  margin: 0;
+  padding: var(--space-6) 0;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.player-review-error {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-negative);
+}

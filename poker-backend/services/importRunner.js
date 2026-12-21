@@ -4,6 +4,7 @@ import ImportJob from '../model/ImportJob.js';
 import { importOneFile } from './handImportPipeline.js';
 import { createPersonResolver } from './personResolver.js';
 import { recomputeStatsForPersonIds } from './statsService.js';
+import { findUnsavedPlayers } from './playerReview.js';
 import { STAGING, QUOTA, PROCESSING } from '../config/limits.js';
 
 // In-process job runner for staged bulk imports.
@@ -84,7 +85,8 @@ async function runJob(jobId) {
   );
 
   // One resolver for the whole job - it caches this user's Person set in
-  // memory, which is what turns ~100k lookups into ~2.
+  // memory, which is what turns ~100k lookups into ~2. It only links
+  // players the user already has; new opponents go to the player review.
   const resolver = await createPersonResolver(userId);
 
   const personIds = new Set();
@@ -148,6 +150,7 @@ async function runJob(jobId) {
           handsImported: result.totalHands,
           handsSkipped: result.handsSkipped || 0,
           error: null,
+          sessionId: result.sessionId,
         });
       } else {
         // A duplicate file is an expected outcome, not a failure - folder
@@ -215,9 +218,23 @@ async function runJob(jobId) {
     }
   }
 
+  // Ask which new opponents to save (services/playerReview.js) only if
+  // this job actually left some unsaved. Read from the saved sessions
+  // rather than the resolver, whose tally a resumed job has lost.
+  const finished = await ImportJob.findById(jobId).select('files.sessionId').lean();
+  const sessionIds = (finished?.files || []).map(f => f.sessionId).filter(Boolean);
+  let playerReview = null;
+  try {
+    if ((await findUnsavedPlayers(userId, sessionIds)).length > 0) playerReview = 'pending';
+  } catch (err) {
+    // The hands are saved either way; a missed review only means this
+    // job's new opponents stay unsaved.
+    console.error(`[import] player review check failed for job ${jobId}:`, err);
+  }
+
   await ImportJob.updateOne(
     { _id: jobId },
-    { $set: { status: 'done', finishedAt: new Date(), progress: { ...totals, stage: 'importing', personsDone: 0, personsTotal: 0 } } }
+    { $set: { status: 'done', finishedAt: new Date(), playerReview, progress: { ...totals, stage: 'importing', personsDone: 0, personsTotal: 0 } } }
   );
 }
 

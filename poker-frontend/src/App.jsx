@@ -17,6 +17,7 @@ import { LiveSessionProvider } from './context/LiveSessionContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ImportProvider } from './context/ImportContext';
 import { ImportStatus } from './components/ImportStatus';
+import { PlayerReviewDialog } from './components/PlayerReviewDialog';
 
 // Dev-only preview of the shared UI components (components/ui) at /dev/ui.
 // import.meta.env.DEV is replaced with `false` in production builds, so the
@@ -71,6 +72,9 @@ function App() {
 
           {/* Outside <Routes>: the import status card belongs to no page. */}
           <ImportStatus />
+          {/* Also page-independent: asks which new opponents from a finished
+              import to save, wherever the user is when it finishes. */}
+          <PlayerReviewDialog />
         </ImportProvider>
       </LiveSessionProvider>
     </ThemeProvider>

@@ -113,3 +113,16 @@ export const ingestLimiter = rateLimit({
     keyGenerator: (req) => String(req.userId),
     message: { error: 'Too many uploads. Please wait before trying again.' },
 });
+
+// Saving players from the import review creates people and recomputes
+// their stats, so it gets a per-user ceiling of its own rather than
+// sharing ingestLimiter's upload allowance. One save per import is the
+// normal rate.
+export const playerReviewLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => String(req.userId),
+    message: { error: 'Too many saves. Please wait before trying again.' },
+});

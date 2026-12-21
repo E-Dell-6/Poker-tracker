@@ -135,6 +135,31 @@ export async function getActiveImport() {
   }
 }
 
+/**
+ * Opponents from finished ACR/PokerNow imports waiting for the user to
+ * save or skip them: `{ jobIds, players: [{ key, name, hands, sources }] }`,
+ * or null. Null too when signed out - like getActiveImport, nothing to
+ * review is an ordinary answer here, not an error worth surfacing.
+ */
+export async function getPlayerReview() {
+  try {
+    const res = await apiFetch(`/api/imports/player-review`);
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body?.review || null;
+  } catch {
+    return null;
+  }
+}
+
+// Saves the players whose keys are given (empty: skip them all) and closes
+// the review for those imports.
+export async function savePlayerReview(jobIds, keys) {
+  const res = await apiFetch(`/api/imports/player-review`, { method: "POST", body: { jobIds, keys } });
+  if (!res.ok) throw new Error(await errorFrom(res, "Could not save players"));
+  return res.json();
+}
+
 export async function cancelImport(jobId) {
   const res = await apiFetch(`/api/imports/${jobId}`, { method: "DELETE" });
   if (!res.ok) throw new Error(await errorFrom(res, "Could not cancel import"));

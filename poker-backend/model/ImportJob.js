@@ -26,6 +26,10 @@ const ImportFileSchema = new mongoose.Schema({
   // Hands present in the file that were already in this user's HandLedger.
   handsSkipped: { type: Number, default: 0 },
   error: { type: String, default: null },
+  // The Session this file became. The player review reads opponents from
+  // exactly these sessions, so it survives a resumed job (which has lost
+  // the in-memory resolver) without trusting anything but the saved hands.
+  sessionId: { type: mongoose.Schema.Types.ObjectId, default: null },
 }, { _id: false });
 
 const ImportJobSchema = new mongoose.Schema({
@@ -73,6 +77,14 @@ const ImportJobSchema = new mongoose.Schema({
   // file entry instead - one bad file never fails the whole job.
   error: { type: String, default: null },
 
+  // "Which new players do you want to save?" (services/playerReview.js).
+  // Set to 'pending' by the runner when the job's ACR/PokerNow hands have
+  // opponents matching no saved player, and to 'done' once the user has
+  // answered, saving or skipping. Null for jobs with nothing to review,
+  // and for every job from before the review existed - those are never
+  // asked about.
+  playerReview: { type: String, enum: ['pending', 'done', null], default: null },
+
   createdAt: { type: Date, default: Date.now },
   startedAt: { type: Date, default: null },
   finishedAt: { type: Date, default: null },
@@ -80,6 +92,8 @@ const ImportJobSchema = new mongoose.Schema({
 
 // Serves both the user's own job history and the daily-quota window count.
 ImportJobSchema.index({ userId: 1, createdAt: -1 });
+// The review lookup runs on page loads; keep it an index hit.
+ImportJobSchema.index({ userId: 1, playerReview: 1 });
 
 const ImportJob = mongoose.models.ImportJob || mongoose.model('ImportJob', ImportJobSchema);
 export default ImportJob;

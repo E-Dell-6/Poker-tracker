@@ -3,7 +3,7 @@ import multer from 'multer';
 import crypto from 'crypto';
 import path from 'path';
 import userAuth from '../middleware/userAuth.js';
-import { importLimiter, ingestLimiter } from '../middleware/rateLimiter.js';
+import { importLimiter, ingestLimiter, playerReviewLimiter } from '../middleware/rateLimiter.js';
 import { importFileFilter } from '../services/importValidation.js';
 import { UPLOAD } from '../config/limits.js';
 import {
@@ -14,6 +14,8 @@ import {
   getImportJob,
   getActiveImportJob,
   cancelImportJob,
+  getPendingPlayerReview,
+  submitPlayerReview,
 } from '../controllers/importController.js';
 
 const router = express.Router();
@@ -54,6 +56,9 @@ router.post(
 router.post('/:id/start', userAuth, ingestLimiter, startImportJob);
 // Before '/:id', or Express would read "active" as a job id.
 router.get('/active', userAuth, getActiveImportJob);
+// Before '/:id', which would otherwise take "player-review" as a job id.
+router.get('/player-review', userAuth, getPendingPlayerReview);
+router.post('/player-review', userAuth, playerReviewLimiter, submitPlayerReview);
 router.get('/:id', userAuth, getImportJob);
 router.delete('/:id', userAuth, cancelImportJob);
 

@@ -5,8 +5,10 @@ import multer from 'multer';
 import ImportJob from '../model/ImportJob.js';
 import { sniffStagedFile } from '../services/importValidation.js';
 import { checkImportQuota, checkJobCapacity } from '../services/importQuota.js';
+import mongoose from 'mongoose';
 import { enqueueJob, removeJobStagingDir } from '../services/importRunner.js';
-import { STAGING, UPLOAD } from '../config/limits.js';
+import { getPlayerReview, savePlayerReview } from '../services/playerReview.js';
+import { STAGING, UPLOAD, QUOTA } from '../config/limits.js';
 
 // Runs BEFORE multer so the destination directory exists and quota is
 // checked before a single byte is written to disk.
@@ -258,5 +260,36 @@ export async function cancelImportJob(req, res) {
     res.json({ jobId: job._id, status: job.status });
   } catch (err) {
     res.status(500).json({ error: 'Failed to cancel import' });
+  }
+}
+
+// The "which new players do you want to save?" dialog. Polled on page
+// loads, so an empty answer is `{ review: null }`, not an error.
+export async function getPendingPlayerReview(req, res) {
+  try {
+    res.json({ review: await getPlayerReview(req.userId) });
+  } catch (err) {
+    console.error('[import] player review read failed:', err);
+    res.status(500).json({ error: 'Failed to load the players to review' });
+  }
+}
+
+// Body: { jobIds: [...], keys: [...] } - the review's jobIds and the keys
+// of the players to save. An empty `keys` skips them all.
+export async function submitPlayerReview(req, res) {
+  const { jobIds, keys } = req.body || {};
+  const validJobs = Array.isArray(jobIds) && jobIds.length > 0 && jobIds.length <= 100 &&
+    jobIds.every(id => mongoose.isValidObjectId(id));
+  const validKeys = Array.isArray(keys) && keys.length <= QUOTA.NEW_PERSONS_PER_JOB &&
+    keys.every(key => typeof key === 'string' && key.length > 0 && key.length <= 200);
+  if (!validJobs || !validKeys) {
+    return res.status(400).json({ error: 'Invalid player selection' });
+  }
+
+  try {
+    res.json(await savePlayerReview(req.userId, { jobIds, keys }));
+  } catch (err) {
+    console.error('[import] player review save failed:', err);
+    res.status(500).json({ error: 'Failed to save the selected players' });
   }
 }
