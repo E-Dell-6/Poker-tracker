@@ -94,52 +94,6 @@ export async function clockOut(req, res) {
   }
 }
 
-// Logs a session after the fact, in the same shape clock-in + clock-out
-// produce. Re-sending one that's already logged (same clock-in time)
-// returns the existing row rather than creating a duplicate.
-export async function addCompletedSession(req, res) {
-  try {
-    const { userId } = req.body;
-    const clockInTime = new Date(req.body.clockInTime);
-    const clockOutTime = new Date(req.body.clockOutTime);
-    const smallBlind = Number(req.body.smallBlind);
-    const bigBlind = Number(req.body.bigBlind);
-    const buyIns = Array.isArray(req.body.buyIns) ? req.body.buyIns.map(Number) : [];
-    const cashOut = Number(req.body.cashOut);
-
-    if (
-      isNaN(clockInTime) || isNaN(clockOutTime) || clockOutTime <= clockInTime ||
-      isNaN(smallBlind) || isNaN(bigBlind) || isNaN(cashOut) ||
-      !buyIns.length || buyIns.some((b) => isNaN(b) || b <= 0)
-    ) {
-      return res.status(400).json({ message: 'Invalid session' });
-    }
-
-    const existing = await LiveSession.findOne({ userId, clockInTime }).lean();
-    if (existing) return res.json(existing);
-
-    const totalBuyIn = buyIns.reduce((sum, b) => sum + b, 0);
-    const session = await LiveSession.create({
-      userId,
-      date: clockInTime,
-      clockInTime,
-      clockOutTime,
-      smallBlind,
-      bigBlind,
-      buyIns,
-      totalBuyIn,
-      cashOut,
-      totalProfit: cashOut - totalBuyIn,
-      status: 'completed',
-    });
-
-    res.status(201).json(session);
-  } catch (err) {
-    console.error('POST /api/live-sessions/completed:', err);
-    res.status(500).json({ message: 'Server error' });
-  }
-}
-
 export async function deleteSession(req, res) {
   try {
     const userId = req.body.userId;

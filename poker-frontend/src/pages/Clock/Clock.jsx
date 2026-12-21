@@ -8,7 +8,6 @@ import {
   clockIn as apiClockIn,
   clockOut as apiClockOut,
   addBuyIn as apiAddBuyIn,
-  addCompletedSession,
   deleteLiveSession,
 } from "../../api/liveSessions";
 import { useLiveSession } from "../../context/LiveSessionContext";
@@ -22,15 +21,6 @@ const normalizeSession = (s) => ({
   clockOutTime: new Date(s.clockOutTime),
   profit: s.totalProfit ?? s.profit
 });
-
-// Sessions played in December 2026 that never went through the clock,
-// all 7pm–1am local time at $2/$5 with $500 buy-ins.
-const BACKFILL_SESSIONS = [
-  { day: 4, buyIns: [500], cashOut: 858 },       // +358
-  { day: 5, buyIns: [500, 500], cashOut: 200 },  // -800
-  { day: 8, buyIns: [500], cashOut: 910 },       // +410
-  { day: 13, buyIns: [500], cashOut: 1383 },     // +883
-];
 
 export function Clock() {
   const { setActiveSession } = useLiveSession();
@@ -47,7 +37,6 @@ export function Clock() {
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
-  const [backfillState, setBackfillState] = useState("idle"); // idle | saving | done | error
 
   useEffect(() => {
     const loadSessions = async () => {
@@ -195,30 +184,6 @@ export function Clock() {
     }
   };
 
-  const handleBackfill = async () => {
-    setBackfillState("saving");
-    try {
-      await Promise.all(BACKFILL_SESSIONS.map(({ day, buyIns, cashOut }) =>
-        addCompletedSession({
-          clockInTime: new Date(2026, 11, day, 19),
-          clockOutTime: new Date(2026, 11, day + 1, 1),
-          smallBlind: 2,
-          bigBlind: 5,
-          buyIns,
-          cashOut
-        })
-      ));
-      // Reload instead of merging: the server hands back already-logged
-      // sessions on a repeat click, which would show up twice in the list.
-      const data = await getLiveSessions();
-      setCompletedSessions(data.map(normalizeSession));
-      setBackfillState("done");
-    } catch (err) {
-      console.error(err);
-      setBackfillState("error");
-    }
-  };
-
   const handleSessionContextMenu = (e, id) => {
     e.preventDefault();
     setContextMenu({ x: e.pageX, y: e.pageY, id });
@@ -330,23 +295,6 @@ export function Clock() {
               <p className="modal-info">{saveError}</p>
             )}
           </div>
-
-          <button
-            className="backfill-btn"
-            onClick={handleBackfill}
-            disabled={backfillState === "saving"}
-          >
-            <span className="backfill-btn-title">
-              {backfillState === "saving" ? "Logging sessions..."
-                : backfillState === "done" ? "Sessions logged ✓"
-                : "Log December sessions"}
-            </span>
-            <span className="backfill-btn-detail">
-              {backfillState === "error"
-                ? "Couldn't log them. Click to try again."
-                : "Dec 4 +$358 · Dec 5 −$800 · Dec 8 +$410 · Dec 13 +$883 · 7pm–1am"}
-            </span>
-          </button>
 
           {/* Session Form Modal (clock-in) */}
           {showSessionForm && (

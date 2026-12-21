@@ -54,14 +54,6 @@ export async function addBuyIn(sessionId, amount) {
   );
 }
 
-export async function addCompletedSession({ clockInTime, clockOutTime, smallBlind, bigBlind, buyIns, cashOut }) {
-  return requestJson(
-    "/api/live-sessions/completed",
-    { method: "POST", body: { clockInTime, clockOutTime, smallBlind, bigBlind, buyIns, cashOut } },
-    "Failed to log session"
-  );
-}
-
 export async function deleteLiveSession(id) {
   return requestJson(`/api/live-sessions/${id}`, { method: "DELETE" }, "Failed to delete session");
 }
