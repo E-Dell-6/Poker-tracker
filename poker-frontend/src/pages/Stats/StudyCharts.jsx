@@ -46,16 +46,15 @@ const TOOLTIP_TEXT_STYLE = { color: 'var(--color-text)' };
 // wider/taller than the bar and visually disconnected from its shape.
 const ACTIVE_BAR = { stroke: 'var(--color-accent)', strokeWidth: 2, fillOpacity: 0.9 };
 
+// Only hands that reached showdown are charted - the no-showdown counts
+// are still sent by the backend but deliberately left out, so the donut
+// reads as a straight won/lost split of showdowns (i.e. W$SD).
 const SHOWDOWN_COLORS = {
-  wonNoShowdown: 'var(--color-positive)',
-  wonAtShowdown: 'color-mix(in srgb, var(--color-positive) 65%, var(--color-accent))',
-  lostNoShowdown: 'color-mix(in srgb, var(--color-negative) 55%, var(--color-text-faint))',
+  wonAtShowdown: 'var(--color-positive)',
   lostAtShowdown: 'var(--color-negative)'
 };
 const SHOWDOWN_LABELS = {
-  wonNoShowdown: 'Won without showdown',
   wonAtShowdown: 'Won at showdown',
-  lostNoShowdown: 'Lost without showdown',
   lostAtShowdown: 'Lost at showdown'
 };
 
@@ -63,7 +62,8 @@ const SHOWDOWN_LABELS = {
 // finalizePositionStats) - keyed by table size, each position now also
 // carries totalProfitLoss/bb100/currency (added alongside these charts).
 // `showdownBreakdown` is the hand-wide { wonNoShowdown, wonAtShowdown,
-// lostNoShowdown, lostAtShowdown } counts (see newShowdownBreakdown()).
+// lostNoShowdown, lostAtShowdown } counts (see newShowdownBreakdown()) -
+// only the two *AtShowdown counts are charted.
 //
 // Table size matters because a real table's seat count varies hand to
 // hand (players sitting down/leaving) - defaulting to the *largest* size
@@ -101,10 +101,10 @@ export function StudyCharts({ positional, showdownBreakdown }) {
     'Fold to C-Bet': bucket.positions[pos]?.foldToCbFlop?.pct ?? 0
   }));
 
-  const showdownTotal = Object.values(showdownBreakdown || {}).reduce((s, v) => s + v, 0);
-  const showdownData = Object.entries(showdownBreakdown || {})
-    .filter(([, v]) => v > 0)
-    .map(([key, value]) => ({ key, label: SHOWDOWN_LABELS[key], value }));
+  const showdownData = Object.keys(SHOWDOWN_LABELS)
+    .map(key => ({ key, label: SHOWDOWN_LABELS[key], value: showdownBreakdown?.[key] || 0 }))
+    .filter(d => d.value > 0);
+  const showdownTotal = showdownData.reduce((s, d) => s + d.value, 0);
 
   if (positions.length === 0 && showdownTotal === 0) return null;
 
@@ -156,7 +156,7 @@ export function StudyCharts({ positional, showdownBreakdown }) {
         <div className="study-chart-card">
           <div className="study-chart-card-header">
             <h3 className="section-title">Showdown breakdown</h3>
-            <span className="study-chart-card-sub">% of hands</span>
+            <span className="study-chart-card-sub">% of {showdownTotal.toLocaleString()} showdowns</span>
           </div>
           <ResponsiveContainer width="100%" height={220}>
             <PieChart>
