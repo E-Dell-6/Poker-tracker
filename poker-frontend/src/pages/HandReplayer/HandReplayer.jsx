@@ -10,7 +10,7 @@ import Controller from "../../components/Controller";
 import { getSharedHand, createShareLink, deleteShareLink } from "../../api/share";
 import { updateHandNotes } from "../../api/sessions";
 import { getFavourites, toggleFavourite } from "../../api/favourites";
-import { getSeatStyle, getDealerButtonStyle, reorderPlayersForDisplay } from "../../utils/getSeatStyle";
+import { getSeatStyle, getDealerButtonStyle, isDealerButtonAboveSeat, reorderPlayersForDisplay } from "../../utils/getSeatStyle";
 import { formatAmount, formatSignedAmount } from "../../utils/formatMoney";
 import { PublicHandViewerSkeleton } from "./PublicHandViewerSkeleton";
 import { HandleStars } from "../../components/HandleStars";
@@ -500,6 +500,7 @@ function HandReplayerCore({ hand, session, isPublic, navigate }) {
       key={player.name}
       player={player}
       style={getSeatStyle(index, displayedPlayers.length)}
+      showDealerButton={player.isDealer && isDealerButtonAboveSeat(index, displayedPlayers.length)}
       betAmount={derivedState.currentBetAmount[player.name] || 0}
       currency={currency}
       isFolded={derivedState.folded[player.name] === true}
@@ -513,7 +514,8 @@ function HandReplayerCore({ hand, session, isPublic, navigate }) {
   ));
 
   const dealerIndex = displayedPlayers.findIndex((p) => p.isDealer);
-  const dealerButtonNode = dealerIndex !== -1 ? (
+  // The bottom seat draws its own dealer button (see PlayerSeat) so its chips can sit above it.
+  const dealerButtonNode = dealerIndex !== -1 && !isDealerButtonAboveSeat(dealerIndex, displayedPlayers.length) ? (
     <div
       key="dealer-button"
       className="dealer-button"

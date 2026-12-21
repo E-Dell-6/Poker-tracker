@@ -259,6 +259,28 @@
   animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* Dealer button sitting on the bottom seat. That is the spot where the seat's
+   own chips (bet / check / all-in / won) float, so the button is drawn inside
+   the seat and the chips are lifted by --dealer-lift to stack above it.
+   --seat-rise is how far the avatar reaches above the seat box (hero has none). */
+.player-seat.has-dealer-button {
+  --seat-rise: 0px;
+  --dealer-lift: calc(var(--seat-rise) + 46px);
+}
+.player-seat.has-dealer-button:not(.hero) { --seat-rise: 44px; }
+
+.dealer-button--on-seat {
+  position: absolute;
+  bottom: calc(100% + var(--seat-rise) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.player-seat.has-dealer-button .bet     { top: calc(-28px - var(--dealer-lift)); }
+.player-seat.has-dealer-button .check   { top: calc(-24px - var(--dealer-lift)); }
+.player-seat.has-dealer-button .all-in  { top: calc(-52px - var(--dealer-lift)); }
+.player-seat.has-dealer-button .winner  { top: calc(-38px - var(--dealer-lift)); }
+
 /* ── ALL-IN CHIP ─────────────────────────────────────────── */
 .all-in {
   position: absolute;
@@ -574,6 +596,8 @@
   .profile-picture   { width: 48px; height: 48px; top: -38px; }
   .profile-picture::after { font-size: 20px; }
   .dealer-button     { width: 24px; height: 24px; font-size: 11px; }
+  .player-seat.has-dealer-button { --dealer-lift: calc(var(--seat-rise) + 40px); }
+  .player-seat.has-dealer-button:not(.hero) { --seat-rise: 38px; }
 }
 
 @media (max-width: 768px) {
@@ -585,5 +609,7 @@
   .profile-picture::after { font-size: 16px; }
   .bet, .check, .all-in, .winner { font-size: 10px; padding: 5px 10px; }
   .dealer-button     { width: 20px; height: 20px; font-size: 9px; border-width: 1px; }
+  .player-seat.has-dealer-button { --dealer-lift: calc(var(--seat-rise) + 36px); }
+  .player-seat.has-dealer-button:not(.hero) { --seat-rise: 30px; }
   .modal-content     { width: 95%; padding: 18px; }
 }

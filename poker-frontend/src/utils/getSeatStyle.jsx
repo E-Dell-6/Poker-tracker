@@ -65,6 +65,13 @@ export function getDealerButtonStyle(index, totalPlayers) {
     };
 }
 
+// True when the dealer button's spot lands directly above its seat (the bottom
+// seat). That is also where the seat's bet/won chip floats, so the replayer
+// draws the button on the seat itself and stacks the chips above it.
+export function isDealerButtonAboveSeat(index, totalPlayers) {
+    return Math.abs(getSeatAngle(index, totalPlayers) - 90) < 20;
+}
+
 export function reorderPlayersForDisplay(players) {
   const heroIndex = players.findIndex(p => p.isHero);
   

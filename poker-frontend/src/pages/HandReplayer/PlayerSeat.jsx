@@ -8,7 +8,7 @@ import { formatAmount } from "../../utils/formatMoney";
 
 export default function PlayerSeat({
   player, style, betAmount, isFolded, winners,
-  isChecked, shownPlayerHand,
+  isChecked, shownPlayerHand, showDealerButton = false,
   isPublic = false,
   currency = "CHIPS",
 }) {
@@ -105,9 +105,10 @@ export default function PlayerSeat({
   return (
     <>
       <div
-        className={`player-seat ${player.isHero ? "hero" : ""} ${isFolded ? "folded" : ""} ${player.isSittingOut ? "sitting-out" : ""}`}
+        className={`player-seat ${player.isHero ? "hero" : ""} ${isFolded ? "folded" : ""} ${player.isSittingOut ? "sitting-out" : ""} ${showDealerButton ? "has-dealer-button" : ""}`}
         style={style}
       >
+        {showDealerButton && <div className="dealer-button dealer-button--on-seat">D</div>}
         <div className={betAmount > 0 && !handIsOver ? "bet" : "nothing"}>{formatAmount(betAmount, currency)}</div>
         <div className={isChecked && !handIsOver ? "check" : "nothing"}>Check</div>
         <div className={player.stack === 0 && !isFolded && !player.isSittingOut ? "all-in" : "nothing"}>All-In</div>
