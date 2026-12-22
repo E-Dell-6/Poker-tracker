@@ -20,7 +20,10 @@ export function formatAmount(amount, currency) {
   if (isCents) {
     return `${symbol}${(value / 100).toFixed(2)}`;
   }
-  return `${value}`;
+  // Decimal-stakes PokerNow games store chip amounts like 0.2, and the
+  // replayer's running stack math on those can leave float noise
+  // (11.899999999999999) - round it off for display.
+  return `${Math.round(value * 100) / 100}`;
 }
 
 // For profit/loss style displays where the value can be negative and the

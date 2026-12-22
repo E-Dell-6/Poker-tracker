@@ -216,13 +216,13 @@ export function parsePokerNowLog(csvContent, { computeEv = true } = {}) {
             let amountStr = line.includes("collected")
                 ? line.split(" collected ")[1].split(" ")[0]
                 : line.split("Uncalled bet of ")[1].split(" returned")[0];
-            let winAmount = parseInt(amountStr.replace(/,/g, ''), 10);
+            let winAmount = parseAmount(amountStr);
 
             if (winnerName) {
                 if (!currentHand.winners.includes(winnerName)) currentHand.winners.push(winnerName);
                 const wp = currentHand.players.find(p => p.name === winnerName);
-                if (wp) wp.winnings = (wp.winnings || 0) + winAmount;
-                currentHand.finalPotSize += winAmount;
+                if (wp) wp.winnings = parseAmount((wp.winnings || 0) + winAmount);
+                currentHand.finalPotSize = parseAmount(currentHand.finalPotSize + winAmount);
             }
             continue;
         }
@@ -296,16 +296,28 @@ function getGameType(entry) {
     return parts[1] ? parts[1].split(' (dealer')[0].trim() : "";
 }
 
+// PokerNow amounts are whole chips ("1,000") or, in decimal-stakes games,
+// decimals ("0.20"). The old patterns only took whole numbers, so a
+// decimal stack never matched (leaving createEmptyPlayer()'s -1) and
+// "calls 0.20" parsed as 0. Rounded to 2dp so float noise never gets
+// stored.
+const AMOUNT = '\\d[\\d,]*(?:\\.\\d+)?';
+function parseAmount(str) {
+    return Math.round(parseFloat(String(str).replace(/,/g, '')) * 100) / 100;
+}
+
 function parsePlayerStacks(playerString) {
     return playerString.split(" | ").map(pStr => {
         const p = createEmptyPlayer();
         const seatMatch = pStr.match(/#(\d+)/);
         const nameMatch = pStr.match(/"([^"]+)"/);
-        const stackMatch = pStr.match(/\((\d+,?\d*)\)/);
+        // Anchored to the name's closing quote so a "(...)" inside the
+        // name itself can't be mistaken for the stack.
+        const stackMatch = pStr.match(new RegExp(`"\\s*\\((${AMOUNT})\\)`));
 
         if (seatMatch) p.seat = parseInt(seatMatch[1]);
         if (nameMatch) p.name = nameMatch[1].split(' @ ')[0].trim();
-        if (stackMatch) p.stack = parseInt(stackMatch[1].replace(',', ''));
+        if (stackMatch) p.stack = parseAmount(stackMatch[1]);
         p.isSittingOut = false;
         return p;
     });
@@ -325,10 +337,10 @@ function getAction(entry, actionArr, street, streetBets = {}) {
     else action.actionType = "CHECK";
 
     let amount = 0;
-    const callMatch   = entry.match(/calls (\d[\d,]*)/);
-    const raiseMatch  = entry.match(/raises to (\d[\d,]*)/);
-    const betMatch    = entry.match(/bets (\d[\d,]*)/);
-    const blindMatch  = entry.match(/blind of (\d[\d,]*)/);
+    const callMatch   = entry.match(new RegExp(`calls (${AMOUNT})`));
+    const raiseMatch  = entry.match(new RegExp(`raises to (${AMOUNT})`));
+    const betMatch    = entry.match(new RegExp(`bets (${AMOUNT})`));
+    const blindMatch  = entry.match(new RegExp(`blind of (${AMOUNT})`));
 
     if (action.actionType === "CALL" && callMatch) {
         // PokerNow reports "calls X" as the player's new TOTAL for this
@@ -337,26 +349,26 @@ function getAction(entry, actionArr, street, streetBets = {}) {
         // what HandReplayer expects (and what the ACR parser produces),
         // regardless of how many chips this player already had in front
         // of them on this street (e.g. a 3-bet pot: raise, re-raise, call).
-        const totalThisStreet = parseInt(callMatch[1].replace(/,/g, ''), 10);
+        const totalThisStreet = parseAmount(callMatch[1]);
         const alreadyInThisStreet = streetBets[action.player] || 0;
-        amount = totalThisStreet - alreadyInThisStreet;
+        amount = parseAmount(totalThisStreet - alreadyInThisStreet);
         streetBets[action.player] = totalThisStreet;
     }
     else if (action.actionType === "RAISE" && raiseMatch) {
-        amount = parseInt(raiseMatch[1].replace(/,/g, ''), 10);
+        amount = parseAmount(raiseMatch[1]);
         streetBets[action.player] = amount;
     }
     else if (action.actionType === "BET" && betMatch) {
-        amount = parseInt(betMatch[1].replace(/,/g, ''), 10);
+        amount = parseAmount(betMatch[1]);
         streetBets[action.player] = amount;
     }
     else if ((action.actionType === "POST_SB" || action.actionType === "POST_BB") && blindMatch) {
-        amount = parseInt(blindMatch[1].replace(/,/g, ''), 10);
+        amount = parseAmount(blindMatch[1]);
         streetBets[action.player] = amount;
     }
 
     action.amount = amount;
     const prevPot = actionArr.length > 0 ? actionArr[actionArr.length - 1].potSizeAfter : 0;
-    action.potSizeAfter = prevPot + action.amount;
+    action.potSizeAfter = parseAmount(prevPot + action.amount);
     actionArr.push(action);
 }
