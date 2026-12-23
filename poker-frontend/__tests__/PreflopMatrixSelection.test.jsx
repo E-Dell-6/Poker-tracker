@@ -235,6 +235,42 @@ describe('PreflopMatrixPage: side panel', () => {
     expect(within(panel).getByText(/n = 47/)).toBeInTheDocument();
   });
 
+  // Folded to, the BB has no decision. Its own stats in an unraised pot are
+  // all limped pots, which only belong to the BB once someone limps.
+  it('shows the BB folded to as a walk, with no numbers, until someone limps', async () => {
+    mockFetch({
+      ...statsFixture(),
+      preflopMatrix: {
+        6: {
+          rfi: {
+            UTG: { AA: cell({ fold: 0, call: 0, raise: 11 }), '72o': cell({ fold: 9, call: 0, raise: 0 }) },
+            BB: { AA: cell({ fold: 0, call: 3, raise: 2 }) }
+          }
+        }
+      }
+    });
+    const user = userEvent.setup();
+    const { panel } = await renderPage();
+
+    // At the start BB's card is a walk: no numbers, nothing to commit.
+    expect(within(card('BB')).getByText('Walk')).toBeInTheDocument();
+    for (const action of within(card('BB')).getAllByRole('button', { name: /Fold|Call|Raise/ })) {
+      expect(action).toBeDisabled();
+    }
+
+    // Selected, it shows an empty grid - not BB's limped-pot numbers.
+    await user.click(screen.getByRole('button', { name: 'BB' }));
+    expect(within(panel).getByText('BB · Walk')).toBeInTheDocument();
+    const cells = [...document.querySelectorAll('.hand-matrix-card:not(.gto-matrix-card) .hm-cell')];
+    expect(cells).toHaveLength(169);
+    expect(cells.every(c => c.classList.contains('hm-cell--empty'))).toBe(true);
+
+    // UTG limps: now the BB has its option, and its numbers.
+    await user.click(within(card('UTG')).getByRole('button', { name: /Call/ }));
+    expect(within(card('BB')).getByText('5 hands')).toBeInTheDocument();
+    expect(within(card('BB')).getByRole('button', { name: /Raise/ })).toBeEnabled();
+  });
+
   it('hosts the min sample size setting', async () => {
     const { panel } = await renderPage();
     expect(within(panel).getByLabelText(/Min sample size/)).toHaveAttribute('type', 'range');

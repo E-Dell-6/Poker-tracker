@@ -16,39 +16,94 @@
   container-type: inline-size;
 }
 
-/* The grid with the side panel against its right edge. The grid card never
-   grows past its height-derived max-width (see HandMatrix.css); the panel
-   takes all the width left over, so the pair always spans exactly the
-   action line's width above it. */
+/* Hero's grid, GTO's grid for the same spot, and the side panel against
+   the right edge. The two grid cards split the width, each up to its
+   height-derived max-width (see HandMatrix.css); the panel takes all the
+   width left over, so the row always spans exactly the action line's
+   width above it. */
 .pfm-workspace {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 12px;
 }
 
 /* margin: 0 overrides the card's own `margin: 0 auto` - in a flex row its
-   auto margins would soak up the free space the panel is meant to take. */
+   auto margins would soak up the free space the panel is meant to take.
+   The lopsided grow factors hand the free space to the grids until they
+   reach their max-width, then all that's left to the panel. (A grow under
+   1 on the panel wouldn't do: once it's the only item still growing, it
+   would get just that fraction of the space.) */
 .pfm-workspace .hand-matrix-card {
-  flex: 0 1 auto;
+  flex: 1000 1 0;
   min-width: 0;
   margin: 0;
 }
 
+/* Wide enough for hero's and GTO's numbers side by side (RangeSidePanel's
+   .pfm-compare), and stretched to the grids' height: the panel's content
+   is sized to fit within it, so the row ends where the grids do instead
+   of the panel running on below them. */
 .pfm-workspace .pfm-panel {
-  flex: 1 0 300px;
+  flex: 1 0 320px;
+  align-self: stretch;
 }
 
-/* Too narrow for the grid's 484px floor and the panel side by side: the
-   panel drops under the grid at full width. A container query rather than
-   a media query so it tracks the page's real width - the sidebar is 220px
-   or 64px collapsed, independent of the viewport. */
-@container (max-width: 820px) {
+/* Grids and panel in one row: all three cards end level.
+   - The grids get a fixed height rather than a fixed cell shape: the
+     panel's tallest content (the spot summary with a solver warning above
+     a full hand readout) needs ~500px, and 448px of grid plus the card's
+     header and padding is that. Cells come out square at the page's full
+     width and a little taller than wide on a narrower page, where the
+     grids get less of the row.
+   - Size containment keeps the panel's own content out of the row's
+     height, so the row is exactly as tall as the grids and the stretched
+     panel matches them. Its min-height covers a row with no grid in it
+     (both cards showing a status message instead).
+   - Inside, the hand readout (RangeSidePanel.css's .pfm-panel-section--hand)
+     takes whatever height is left and, in the rare case that's not enough
+     - a min-sample note on top of everything above - scrolls. */
+@container (min-width: 1081px) {
+  .pfm-workspace .hand-matrix {
+    grid-template-rows: repeat(13, minmax(0, 1fr));
+    height: 448px;
+  }
+
+  .pfm-workspace .hm-cell {
+    aspect-ratio: auto;
+  }
+
+  .pfm-workspace .pfm-panel {
+    contain: size;
+    min-height: 498px;
+  }
+
+  .pfm-workspace .pfm-panel-section--hand {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* Too narrow for both grids and the panel in one row: the panel wraps
+   under the grids at full width. A container query rather than a media
+   query so it tracks the page's real width - the sidebar is 220px or 64px
+   collapsed, independent of the viewport. */
+@container (max-width: 1080px) {
+  .pfm-workspace .pfm-panel {
+    flex-basis: 100%;
+  }
+}
+
+/* Too narrow even for the two grids side by side: everything stacks,
+   hero's grid first. */
+@container (max-width: 760px) {
   .pfm-workspace {
     flex-direction: column;
     align-items: stretch;
   }
 
   .pfm-workspace .hand-matrix-card {
+    flex: none;
     margin: 0 auto;
   }
 
@@ -58,10 +113,10 @@
   }
 }
 
-/* Stacked but still wide (a tablet, a narrow laptop window): the panel's
-   three sections side by side instead of one tall column of mostly-empty
-   rows. */
-@container (min-width: 560px) and (max-width: 820px) {
+/* The panel under the grids but still wide (a tablet, a narrow laptop
+   window): its three sections side by side instead of one tall column of
+   mostly-empty rows. */
+@container (min-width: 560px) and (max-width: 1080px) {
   .pfm-workspace .pfm-panel {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

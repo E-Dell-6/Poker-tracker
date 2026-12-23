@@ -285,11 +285,88 @@
   transform: translateY(-1px);
 }
 
-/* ── SHARE BUTTON ───────────────────────────────────────── */
-.share-button {
+/* ── SHARE MENU ─────────────────────────────────────────── */
+/* The wrapper carries the fixed position the button used to have, so the
+   dropdown can hang off it. One above the notes/star buttons (300): on
+   narrow screens the dropdown opens over the star button. */
+.share-menu {
   position: fixed;
   top: 14px;
   right: 96px;
+  z-index: 310;
+}
+
+.share-menu-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 290px;
+  max-width: calc(100vw - 40px);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-family: var(--font-sans);
+}
+
+.share-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  text-align: left;
+  text-decoration: none;
+  font-family: inherit;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.share-menu-item:hover:not(:disabled),
+.share-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  outline: none;
+}
+
+.share-menu-item:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-muted);
+}
+
+.share-menu-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.share-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.share-menu-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.share-menu-hint {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
+/* ── SHARE BUTTON ───────────────────────────────────────── */
+.share-button {
   padding: 8px 16px;
   font-family: var(--font-sans);
   font-size: 14px;
@@ -301,7 +378,6 @@
   border-radius: 10px;
   transition: background 0.2s, border-color 0.2s, transform 0.2s;
   white-space: nowrap;
-  z-index: 300;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -699,7 +775,11 @@
   position: fixed;
   top: 58px;
   right: 20px;
-  width: 360px;
+  /* As wide as the hand list's widest row (see .hands-list), so a row never
+     wraps - but never narrower than 360px, or wider than the window. */
+  width: max-content;
+  min-width: 360px;
+  max-width: calc(100vw - 40px);
   max-height: 70vh;
   overflow-y: auto;
   padding: 12px;
@@ -725,6 +805,12 @@
   flex-wrap: wrap;
   gap: 7px;
   margin-bottom: 14px;
+}
+
+/* In the replayer's panel the filters wrap at the hand list's width instead
+   of widening the panel themselves (see .history's width). */
+.history .hand-filter-bar {
+  contain: inline-size;
 }
 
 .hand-filter-btn {
@@ -862,54 +948,74 @@
 /* ── HAND LIST ──────────────────────────────────────────── */
 /* Matches SessionLog.css's .session-card .hand-item grid design (text
    suit-colored hole cards, index/cards/winner/pot/profit/star columns)
-   so a hand row here reads like the equivalent row on the History page. */
-.hands-list {
+   so a hand row here reads like the equivalent row on the History page.
+
+   Every rule here is scoped to the panel (.history .hands-list):
+   FavouritesLog.css styles the same class names (.hand-item, .hand-pot,
+   .hand-profit, .pot-label, .star-btn) with no scope and loads after this
+   file - its flex-wrap row used to fold each hand's profit and star onto a
+   second line here.
+
+   One grid for the whole list, every row a subgrid of it: the columns line
+   up from row to row, and the list is as wide as its widest row. The panel
+   grows to fit that (see .history's width), so a row never wraps. */
+.history .hands-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  display: grid;
+  /* index, cards, winner (hidden - see .hand-winner, its 1fr track is the
+     space between the cards and the right-hand columns), pot, profit, star */
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+  column-gap: 10px;
+  row-gap: 5px;
 }
 
 /* ── HAND ITEM ──────────────────────────────────────────── */
-.hand-item {
+.history .hands-list .hand-item {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 26px auto 1fr auto auto 32px;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
+  justify-content: normal;
+  margin: 0;
+  padding: 8px 10px;
   background: var(--color-bg-elevated-hover);
   border: 1px solid var(--color-border);
   border-radius: 10px;
   color: var(--color-text);
   cursor: pointer;
+  white-space: nowrap;
   transition: border-color 0.18s, box-shadow 0.18s, transform 0.15s;
 }
 
-.hand-item:hover {
+.history .hands-list .hand-item:hover {
   border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
   transform: translateX(2px);
 }
 
-.hand-item.active-hand {
+.history .hands-list .hand-item.active-hand {
   border-color: color-mix(in srgb, var(--color-accent) 50%, transparent);
   background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+}
+
+.history .hands-list .hands-empty-filter {
+  grid-column: 1 / -1;
 }
 
 /* ── COLUMNS ────────────────────────────────────────────── */
 /* Explicit grid-column assignments (rather than source order) because
    .hand-profit only renders when a profit figure exists - auto-placement
    would shift every column after it left on rows without one. */
-.hand-index {
+.history .hands-list .hand-index {
   grid-column: 1;
   color: var(--color-text-muted);
   font-size: 0.85em;
   font-family: var(--font-sans);
 }
 
-.hand-cards {
+.history .hands-list .hand-cards {
   grid-column: 2;
   display: flex;
   align-items: center;
@@ -919,82 +1025,71 @@
   font-weight: 700;
 }
 
-.hand-card {
+.history .hands-list .hand-card {
   color: var(--color-text);
-  white-space: nowrap;
 }
 
-.hand-card.red {
+.history .hands-list .hand-card.red {
   color: var(--color-negative);
 }
 
-.no-cards {
+.history .hands-list .no-cards {
   color: var(--color-text-muted);
   font-size: 0.85em;
   font-family: var(--font-sans);
-  white-space: nowrap;
 }
 
-.hand-winner {
+/* SessionLog's full-width row has room for the winner's name; this
+   floating panel doesn't, so it's dropped here the same way SessionLog.css's
+   own 560px-wide mobile breakpoint drops it. */
+.history .hands-list .hand-winner {
   grid-column: 3;
-  color: var(--color-text-muted);
-  font-size: 0.88em;
-  font-family: var(--font-sans);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  /* This panel is a fixed 320px-wide floating menu (too narrow for all 6
-     of SessionLog's columns at once, unlike its full-width table row) -
-     drop the winner name here the same way SessionLog.css's own
-     560px-wide mobile breakpoint does, and let the now-empty 1fr track
-     act as spacing between the cards and the pot/profit/star columns. */
   display: none;
 }
 
-.hand-pot {
+.history .hands-list .hand-pot {
   grid-column: 4;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
   font-family: var(--font-sans);
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--color-accent);
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  justify-content: flex-end;
-  white-space: nowrap;
 }
 
-.pot-label {
+.history .hands-list .pot-label {
   font-family: var(--font-sans);
   color: var(--color-text-muted);
   font-size: 0.72em;
   font-weight: 500;
 }
 
-.hand-profit {
+.history .hands-list .hand-profit {
   grid-column: 5;
+  justify-self: end;
   font-family: var(--font-sans);
   font-size: 0.95rem;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 6px;
   text-align: right;
-  white-space: nowrap;
 }
 
-.hand-profit.win {
+.history .hands-list .hand-profit.win {
   color: var(--color-positive);
   background: rgba(34, 197, 94, 0.1);
 }
 
-.hand-profit.loss {
+.history .hands-list .hand-profit.loss {
   color: var(--color-negative);
   background: rgba(239, 68, 68, 0.1);
 }
 
-.hand-item .star-btn {
+.history .hands-list .star-btn {
   grid-column: 6;
+  justify-self: center;
   background: none;
   border: none;
   cursor: pointer;
@@ -1002,11 +1097,10 @@
   line-height: 1;
   padding: 4px;
   color: var(--color-accent);
-  justify-self: center;
   transition: transform 0.15s ease;
 }
 
-.hand-item .star-btn:hover {
+.history .hands-list .star-btn:hover {
   transform: scale(1.15);
 }
 
@@ -1049,12 +1143,18 @@
 @media (max-width: 768px) {
   .history {
     width: calc(100vw - 40px);
+    min-width: 0;
   }
 
-  .share-button {
+  .share-menu {
     left: 20px;
     right: auto;
     top: 60px;
+  }
+
+  .share-menu-list {
+    left: 0;
+    right: auto;
   }
 
   .notes-button {

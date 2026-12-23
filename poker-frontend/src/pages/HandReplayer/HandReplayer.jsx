@@ -5,6 +5,7 @@ import "./HandReplayer.css";
 
 import PokerTable from "./PokerTable";
 import PlayerSeat from "./PlayerSeat";
+import ShareMenu from "./ShareMenu";
 import Controller from "../../components/Controller";
 
 import { getSharedHand, createShareLink, deleteShareLink } from "../../api/share";
@@ -323,7 +324,9 @@ function NotesModal({ hand, sessionId, onClose, onSaved }) {
 }
 
 function HandReplayerCore({ hand, session, isPublic, navigate }) {
-  const [actionIndex, setActionIndex] = useState(0);
+  // Where the replay was last moved to. Read it through `actionIndex`
+  // (below), which never sits before the blinds are in.
+  const [requestedIndex, setActionIndex] = useState(0);
   const [historyCollapse, setHistoryCollapse] = useState(true);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
@@ -406,6 +409,11 @@ function HandReplayerCore({ hand, session, isPublic, navigate }) {
     );
     return idx === -1 ? 0 : idx;
   }, [actionsWithReveals]);
+
+  // The blinds go in before anyone acts, so posting them is never a step of
+  // its own: a hand opens with them already posted (a new hand resets
+  // requestedIndex to 0, which reads as this too), and Prev stops there.
+  const actionIndex = Math.max(requestedIndex, initialIndex);
 
   // Index within actionsWithReveals where each street begins, so the
   // controller can show real street-by-street progress instead of a raw
@@ -572,15 +580,13 @@ function HandReplayerCore({ hand, session, isPublic, navigate }) {
         </div>
       )}
 
-      {/* Share button — private mode only */}
+      {/* Share menu (GTO Wizard export / shareable link) — private mode only */}
       {!isPublic && (
-        <button
-          className={`share-button ${isHandShared ? "share-button--shared" : ""}`}
-          onClick={() => setShowShareModal(true)}
-          title="Share this hand replay"
-        >
-          {isHandShared ? <><Check size={14} /> Shared</> : <><Link2 size={14} /> Share</>}
-        </button>
+        <ShareMenu
+          hand={hand}
+          isShared={isHandShared}
+          onCreateLink={() => setShowShareModal(true)}
+        />
       )}
 
       {showShareModal && !isPublic && (

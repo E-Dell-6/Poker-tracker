@@ -1,1 +1,5 @@
 .import-staging/
+
+# GTO preflop charts: built by the gto-scraper's export_webapp.py and copied
+# to each machine by hand (the server included), never committed.
+data/gto-*.bin.br

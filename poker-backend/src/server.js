@@ -16,6 +16,7 @@ import liveSessionRouter from '../routes/liveSessionRoute.js';
 import shareRouter from '../routes/shareRoute.js';
 import statsRouter from '../routes/statsRoute.js'
 import importRouter from '../routes/importRoute.js';
+import gtoRouter from '../routes/gtoRoute.js';
 import { authLimiter, globalLimiter } from '../middleware/rateLimiter.js';
 import verifyOrigin from '../middleware/verifyOrigin.js';
 import { ALLOWED_ORIGINS } from '../config/origins.js';
@@ -65,6 +66,7 @@ app.use('/api/live-sessions', liveSessionRouter);
 app.use('/api/share', shareRouter);
 app.use('/api/stats', statsRouter);
 app.use('/api/imports', importRouter);
+app.use('/api/gto', gtoRouter);
 
 app.listen(PORT, process.env.HOST || '0.0.0.0', async () => {
     console.log(`🚀 Server started on port: ${PORT}`);

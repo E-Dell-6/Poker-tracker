@@ -97,9 +97,16 @@ export function statsFixture() {
   };
 }
 
-export function mockFetch(statsPayload, filteredPayload = null) {
+// `gtoCharts` answers GET /api/gto/preflop by its `line` (see api/gto.js):
+// { [line]: payload }. A line it doesn't have answers { found: false }, as
+// the backend does for a line with no spot in GTO's tree.
+export function mockFetch(statsPayload, filteredPayload = null, gtoCharts = {}) {
   globalThis.fetch = vi.fn((url) => {
     const u = String(url);
+    if (u.includes('/api/gto/preflop')) {
+      const line = new URL(u, 'http://localhost').searchParams.get('line') ?? '';
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(gtoCharts[line] ?? { found: false }) });
+    }
     if (u.includes('/api/user/data')) {
       // StudyLayout gates its real data fetch on being signed in - without
       // this, useIsLoggedIn() reads the generic []-fallback below as

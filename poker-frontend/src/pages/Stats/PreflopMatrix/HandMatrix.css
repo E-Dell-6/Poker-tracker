@@ -54,9 +54,10 @@
   /* Cell width : height. Every row is 1/aspect as tall as a column is
      wide, so the grid's height is width/aspect and the max-width above is
      just that inverted - the two MUST use the same number, hence the
-     variable. Slightly wider than tall, which both suits the hand tokens
-     (horizontal text) and buys grid width back at a fixed height. */
-  --hm-cell-aspect: 1.45;
+     variable. Square. This shape only holds where the side panel isn't
+     beside the grids: in that row the grids get a fixed height instead, to
+     end level with the panel (PreflopMatrixPage.css). */
+  --hm-cell-aspect: 1;
 }
 
 .hand-matrix-card .matrix-table-header {
@@ -157,7 +158,8 @@
   pointer-events: none;
 }
 
-.hm-cell:hover::after {
+.hm-cell:hover::after,
+.hm-cell--hovered::after {
   border-color: color-mix(in srgb, var(--color-text) 60%, transparent);
 }
 

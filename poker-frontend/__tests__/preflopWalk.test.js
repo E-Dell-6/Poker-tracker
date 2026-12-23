@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeWalk } from '../src/utils/preflopWalk.js';
+import { computeWalk, gtoLineForNode, isWalkToBigBlind } from '../src/utils/preflopWalk.js';
 import { SEATS_BY_SIZE } from '../src/utils/handGrid.js';
 
 const SEATS = SEATS_BY_SIZE[6];
@@ -25,10 +25,18 @@ describe('computeWalk', () => {
 
   it('everyone folding around to BB (unraised) completes the hand', () => {
     const path = SEATS.slice(0, 5).map(pos => step(pos, 'rfi', null, 'fold'));
-    // UTG..SB fold, BB is left - still needs to act (their free option) since only folds happened before them.
+    // UTG..SB fold: BB wins the blinds uncontested (a walk) - there's no
+    // decision left, since BB's option only exists once someone limps.
+    const walk = computeWalk(path);
+    expect(walk.complete).toBe(true);
+    expect([...walk.folded].sort()).toEqual(['BTN', 'CO', 'HJ', 'SB', 'UTG']);
+  });
+
+  it('a limp keeps BB in the hand, with its option to check or raise', () => {
+    const path = [...SEATS.slice(0, 4).map(pos => step(pos, 'rfi', null, 'fold')), step('SB', 'rfi', null, 'call')];
     const walk = computeWalk(path);
     expect(walk.complete).toBe(false);
-    expect(next(walk)).toEqual({ position: 'BB', scenario: 'rfi', facingPosition: null });
+    expect(walk.openSeats).toEqual([{ position: 'BB', scenario: 'rfi', facingPosition: null }]);
   });
 
   it('a checked-through pot (everyone calls/checks, BB checks) completes the hand', () => {
@@ -151,5 +159,77 @@ describe('computeWalk', () => {
     ];
     const walk = computeWalk(path, seats9);
     expect(next(walk)).toEqual({ position: 'LJ', scenario: 'rfi', facingPosition: null });
+  });
+});
+
+// The line the GTO grid asks for (api/gto.js): every decision before the
+// selected card, as F/C/R - the exact spot, not just its seat and scenario.
+describe('gtoLineForNode', () => {
+  const open = position => ({ position, scenario: 'rfi', facingPosition: null });
+
+  it('is empty for UTG, first to act', () => {
+    const walk = computeWalk([]);
+    expect(gtoLineForNode([], { ...open('UTG'), decided: false }, walk.openSeats)).toBe('');
+  });
+
+  it('folds every open seat before an open card further along the round', () => {
+    const walk = computeWalk([]);
+    // CO with UTG and HJ still undecided: picking CO's action would fold them.
+    expect(gtoLineForNode([], { ...open('CO'), decided: false }, walk.openSeats)).toBe('F-F');
+  });
+
+  it('follows the committed path, then the folds before the card', () => {
+    const path = [step('UTG', 'rfi', null, 'raise'), step('HJ', 'vsOpen', 'UTG', 'call')];
+    const walk = computeWalk(path);
+    const btn = walk.openSeats.find(s => s.position === 'BTN');
+    expect(gtoLineForNode(path, { ...btn, decided: false }, walk.openSeats)).toBe('R-C-F');
+  });
+
+  it('stops a committed card at the line before its own decision', () => {
+    const path = [step('UTG', 'rfi', null, 'raise'), step('HJ', 'vsOpen', 'UTG', 'call'), step('CO', 'vsOpen', 'UTG', 'raise')];
+    expect(gtoLineForNode(path, { ...path[1], index: 1, decided: true }, [])).toBe('R');
+    expect(gtoLineForNode(path, { ...path[2], index: 2, decided: true }, [])).toBe('R-C');
+  });
+
+  it('has no line without a node, or for a seat that is not open', () => {
+    expect(gtoLineForNode([], null, [])).toBeNull();
+    expect(gtoLineForNode([], { ...open('CO'), decided: false }, [open('UTG')])).toBeNull();
+  });
+});
+
+describe('isWalkToBigBlind', () => {
+  const openNode = seat => ({ ...seat, decided: false });
+  const bb = walk => openNode(walk.openSeats.find(s => s.position === 'BB'));
+
+  it('is the BB at the start of the hand: folded to, it has no decision', () => {
+    expect(isWalkToBigBlind([], bb(computeWalk([])))).toBe(true);
+  });
+
+  it('stays a walk while everyone before it only folds', () => {
+    const path = [step('UTG', 'rfi', null, 'fold'), step('HJ', 'rfi', null, 'fold')];
+    expect(isWalkToBigBlind(path, bb(computeWalk(path)))).toBe(true);
+  });
+
+  it('is not once someone limps - that gives the BB its option', () => {
+    const path = [step('UTG', 'rfi', null, 'call')];
+    expect(isWalkToBigBlind(path, bb(computeWalk(path)))).toBe(false);
+  });
+
+  it('is never another seat, a raised pot, or a decided step', () => {
+    const start = computeWalk([]);
+    expect(isWalkToBigBlind([], openNode(start.openSeats.find(s => s.position === 'SB')))).toBe(false);
+
+    const raised = [step('UTG', 'rfi', null, 'raise')];
+    expect(isWalkToBigBlind(raised, bb(computeWalk(raised)))).toBe(false);
+
+    expect(isWalkToBigBlind([], { position: 'BB', scenario: 'rfi', facingPosition: null, decided: true })).toBe(false);
+    expect(isWalkToBigBlind([], null)).toBe(false);
+  });
+
+  it("uses the table size's own BB", () => {
+    const seats9 = SEATS_BY_SIZE[9];
+    const walk = computeWalk([], seats9);
+    expect(isWalkToBigBlind([], openNode(walk.openSeats.at(-1)), seats9)).toBe(true);
+    expect(isWalkToBigBlind([], openNode(walk.openSeats.at(-2)), seats9)).toBe(false);
   });
 });

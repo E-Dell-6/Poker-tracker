@@ -22,6 +22,10 @@
   --color-action-fold: #6b7280;
   --color-action-call: #38bdf8;
   --color-action-raise: #ef4444;
+  /* GTO's charts split the all-in from a sized raise (see the GTO matrix
+     on the range-matrix page): a darker red, so it reads as the far end of
+     raising rather than a fourth, unrelated action. */
+  --color-action-allin: #b91c1c;
 
   /* Player-tag colors (TagMenu.jsx / players table) */
   --color-tag-fish: #4ade80;

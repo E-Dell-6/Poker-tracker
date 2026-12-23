@@ -27,8 +27,15 @@ import './PreflopMatrixControls.css';
 // the real focusable control, so selecting a node works from the keyboard
 // too. The title's text is the position alone, which keeps its accessible
 // name exactly that (the hand count sits outside it, in the footer).
+//
+// The BB with nobody limped in yet (node.walkToBB - see preflopWalk.js's
+// isWalkToBigBlind) has no decision: folded to, the hand is just over. Its
+// card stays in the line, as a walk, with nothing to commit - picking an
+// action there would mean "everyone folds, then BB acts", which can't
+// happen. Its options open up once someone limps.
 function NodeCard({ node, isActive, onSelect, onPick }) {
   const total = node.summary?.total ?? 0;
+  const walk = !!node.walkToBB;
   const className = [
     'pfm-node-card',
     node.decided ? 'pfm-node-card--decided' : 'pfm-node-card--open',
@@ -56,6 +63,7 @@ function NodeCard({ node, isActive, onSelect, onPick }) {
             type="button"
             className={`pfm-node-action ${node.action === a.key ? 'pfm-node-action--chosen' : ''}`}
             style={node.action === a.key ? { background: `color-mix(in srgb, ${a.color} 22%, transparent)`, borderColor: a.color } : undefined}
+            disabled={walk}
             onClick={e => { e.stopPropagation(); onPick(a.key); }}
           >
             <span className="pfm-node-action-dot" style={{ background: a.color }} />
@@ -66,7 +74,11 @@ function NodeCard({ node, isActive, onSelect, onPick }) {
           </button>
         ))}
       </div>
-      <span className="pfm-node-hands">{total > 0 ? formatHandCount(total) : 'No hands'}</span>
+      {walk ? (
+        <span className="pfm-node-hands" title="Everyone folds to the BB: the hand is over. BB only gets a decision once someone limps.">Walk</span>
+      ) : (
+        <span className="pfm-node-hands">{total > 0 ? formatHandCount(total) : 'No hands'}</span>
+      )}
     </div>
   );
 }

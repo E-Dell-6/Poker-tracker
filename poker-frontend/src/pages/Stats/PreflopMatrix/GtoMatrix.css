@@ -1,0 +1,25 @@
+/* The GTO grid beside hero's (GtoMatrix.jsx). Everything grid-shaped comes
+   from HandMatrix.css: this only adds the card's own header bits. */
+
+/* Solver didn't converge here, or earlier on the line - the full sentence
+   is in the badge's title and in the side panel. */
+.gto-matrix-warning {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  vertical-align: -3px;
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  cursor: help;
+}
+
+/* The last spot's chart stays up while the next one loads (useGtoChart) -
+   dimmed, so it doesn't read as the new spot's. */
+.gto-matrix-card[aria-busy='true'] .hand-matrix {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}

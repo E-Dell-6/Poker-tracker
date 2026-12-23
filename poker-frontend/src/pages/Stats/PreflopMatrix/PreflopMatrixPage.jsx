@@ -1,18 +1,24 @@
 import { useState } from 'react';
 import { useStudyContext } from '../StudyLayout';
 import { HandMatrix } from './HandMatrix';
+import { GtoMatrix } from './GtoMatrix';
+import { useGtoChart } from './useGtoChart';
 import { PreflopMatrixControls } from './PreflopMatrixControls';
 import { RangeSidePanel } from './RangeSidePanel';
 import { PreflopPositionMatrix } from '../PreflopPositionMatrix';
-import { computeWalk, getMatrixBucket, summarizeBucket } from '../../../utils/preflopWalk';
+import { computeWalk, getMatrixBucket, summarizeBucket, gtoLineForNode, isWalkToBigBlind } from '../../../utils/preflopWalk';
 import { SEATS_BY_SIZE, labelForScenario } from '../../../utils/handGrid';
 import './PreflopMatrixPage.css';
 
+// GTO's charts are 6-max cash, 100bb (the backend's utils/gtoCharts.js).
+const GTO_TABLE_SIZE = 6;
+
 // "BTN · vs Open (UTG)" / "UTG · RFI" - what the grid is currently showing,
 // named in the side panel so a selected card that's scrolled out of view
-// still says what you're looking at.
+// still says what you're looking at. "BB · Walk" for the BB folded to.
 function nodeLabel(node) {
   if (!node) return null;
+  if (node.walkToBB) return `${node.position} · Walk`;
   const scenario = labelForScenario(node.scenario);
   return `${node.position} · ${scenario}${node.facingPosition ? ` (${node.facingPosition})` : ''}`;
 }
@@ -58,13 +64,16 @@ export function PreflopMatrixPage() {
   // Each node also carries its own slice of stats.preflopMatrix (`bucket`)
   // and hero's overall fold/call/raise split across it (`summary`): the
   // line cards show every node's summary at once, the grid and side panel
-  // read the selected node's.
+  // read the selected node's. The BB with nobody limped in yet is a walk
+  // (see isWalkToBigBlind): no decision, so no stats - hero's BB numbers
+  // in an unraised pot are all from limped pots, a different spot.
   const nodes = [
     ...path.map((step, index) => ({ ...step, id: `step-${index}`, index, decided: true })),
     ...openSeats.map(seat => ({ ...seat, id: `open-${seat.position}`, decided: false }))
   ].map(node => {
-    const bucket = getMatrixBucket(matrixRoot, node.scenario, node.position, node.facingPosition);
-    return { ...node, bucket, summary: summarizeBucket(bucket) };
+    const walkToBB = isWalkToBigBlind(path, node, seats);
+    const bucket = walkToBB ? null : getMatrixBucket(matrixRoot, node.scenario, node.position, node.facingPosition);
+    return { ...node, walkToBB, bucket, summary: summarizeBucket(bucket) };
   });
 
   // Default selection: the nearest still-open decision, or the last thing
@@ -130,10 +139,20 @@ export function PreflopMatrixPage() {
   const gridData = displayNode?.bucket ?? null;
   const shownToken = hoveredToken ?? pinnedToken;
 
+  // GTO's answer to the same spot. Not just the same seat and scenario,
+  // which is all hero's stats are keyed by: the exact line walked to get
+  // there (see gtoLineForNode). The side panel only gets the chart once it
+  // is this spot's own - the grid keeps the last one up, dimmed, while the
+  // next loads.
+  const gtoAvailable = tableSize === GTO_TABLE_SIZE;
+  const gto = useGtoChart(gtoAvailable ? gtoLineForNode(path, displayNode, openSeats) : null);
+  const panelGto = gto.current && gto.status === 'ready' ? gto.chart : null;
+
   return (
     <div className="pfm-page">
-      {/* Line on top, then the grid it selects with the side panel beside
-          it: you pick the spot, then read the range. */}
+      {/* Line on top, then the grids it selects - hero's and GTO's for the
+          same spot - with the side panel beside them: you pick the spot,
+          then read the ranges. */}
       <PreflopMatrixControls
         nodes={nodes}
         activeId={activeId}
@@ -147,19 +166,31 @@ export function PreflopMatrixPage() {
       <div className="pfm-workspace">
         <HandMatrix
           data={gridData}
+          noDecision={!!displayNode?.walkToBB}
           minSampleSize={minSampleSize}
+          hoveredToken={hoveredToken}
+          pinnedToken={pinnedToken}
+          onHoverHand={setHoveredToken}
+          onTogglePin={togglePin}
+        />
+        <GtoMatrix
+          available={gtoAvailable}
+          gto={gto}
+          hoveredToken={hoveredToken}
           pinnedToken={pinnedToken}
           onHoverHand={setHoveredToken}
           onTogglePin={togglePin}
         />
         <RangeSidePanel
           spotLabel={nodeLabel(displayNode)}
+          noDecision={!!displayNode?.walkToBB}
           summary={displayNode?.summary}
           handToken={shownToken}
           handCell={shownToken ? gridData?.[shownToken] : undefined}
           isPinned={shownToken != null && shownToken === pinnedToken}
           onUnpin={() => setPinnedToken(null)}
           minSampleSize={minSampleSize} setMinSampleSize={setMinSampleSize}
+          gto={panelGto}
         />
       </div>
 

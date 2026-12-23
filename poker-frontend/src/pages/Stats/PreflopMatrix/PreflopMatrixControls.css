@@ -209,6 +209,17 @@
   color: var(--color-text);
 }
 
+/* The BB folded to (a walk) has nothing to commit - see NodeCard. */
+.pfm-node-action:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.pfm-node-action:disabled:hover {
+  background: none;
+  color: var(--color-text-muted);
+}
+
 .pfm-node-action--chosen {
   color: var(--color-text);
   font-weight: 700;

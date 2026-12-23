@@ -41,7 +41,13 @@ export function computeWalk(path, seats = SEATS_BY_SIZE[6]) {
   let facingPosition = null;
 
   for (const step of path) {
-    if (step.action === 'fold') folded.add(step.position);
+    if (step.action === 'fold') {
+      folded.add(step.position);
+      // Everyone else has folded: the last seat wins the pot uncontested.
+      // With no raise yet that's the BB being folded to - a walk, which is
+      // no decision at all: BB's option only exists once someone limps.
+      if (seats.length - folded.size === 1) return { complete: true, folded };
+    }
 
     if (step.action === 'raise') {
       const raiserIdx = seats.indexOf(step.position);
@@ -58,13 +64,9 @@ export function computeWalk(path, seats = SEATS_BY_SIZE[6]) {
     if (i >= toAct.length) return { complete: true, folded };
   }
 
-  // No extra "only one live seat left" check needed here: every genuine
-  // completion case (everyone folds to an uncontested raiser, or a round
-  // closes with no new raise) is already caught inside the loop above via
-  // the post-raise empty-toAct check or the i >= toAct.length check. A
-  // seat being the sole survivor of a string of folds with no raise yet
-  // (e.g. everyone folds to BB) is NOT complete - that seat still has a
-  // real, un-acted-on decision (BB's free option).
+  // No extra completion check needed here: every way a hand ends (everyone
+  // folds to one seat, everyone folds to an uncontested raiser, or a round
+  // closes with no new raise) is already caught inside the loop above.
 
   const scenario = scenarioForLevel(level);
   const roundFacingPosition = level === 0 ? null : facingPosition;
@@ -74,6 +76,35 @@ export function computeWalk(path, seats = SEATS_BY_SIZE[6]) {
     folded,
     openSeats: toAct.slice(i).map(position => ({ position, scenario, facingPosition: roundFacingPosition }))
   };
+}
+
+// The line before `node`'s decision, as the F/C/R steps the GTO chart API
+// takes (api/gto.js): exactly the spot that node is - not just its seat and
+// scenario, which is all hero's own stats are keyed by. A committed node
+// comes after the path up to it. An open one comes after the whole path
+// plus a fold from every open seat before it this round: the same folds
+// committing an action on it fills in (PreflopMatrixPage's commitOpenSeat).
+const LINE_STEP = { fold: 'F', call: 'C', raise: 'R' };
+
+export function gtoLineForNode(path, node, openSeats = []) {
+  if (!node) return null;
+  if (node.decided) return path.slice(0, node.index).map(step => LINE_STEP[step.action]).join('-');
+  const before = openSeats.findIndex(seat => seat.position === node.position);
+  if (before === -1) return null;
+  return [...path.map(step => LINE_STEP[step.action]), ...Array(before).fill('F')].join('-');
+}
+
+// An open seat with no decision behind it: the BB while nobody has limped.
+// Every open seat before it folds when it's picked (PreflopMatrixPage's
+// commitOpenSeat), and a hand folded around to the BB is over - a walk.
+// BB's option only exists once someone limps, which is also why hero's own
+// stats for the BB in an unraised pot (rfi.BB) are all limped pots: they
+// belong to the BB after a limp, never to this node. (With no raise yet,
+// the path holds only folds and limps, so any call in it is a limp.)
+export function isWalkToBigBlind(path, node, seats = SEATS_BY_SIZE[6]) {
+  return !!node && !node.decided && node.scenario === 'rfi'
+    && node.position === seats[seats.length - 1]
+    && !path.some(step => step.action === 'call');
 }
 
 // stats.preflopMatrix[tableSize][scenario][position] (rfi) or
