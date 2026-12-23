@@ -205,7 +205,6 @@ export function BoardTexture({ byBoardTexture }) {
         </TableHead>
         <TableBody>{rows}</TableBody>
       </Table>
-      <p className="hcb-note">Click a texture for its preflop-action breakdown, an action row for hand-by-hand detail.</p>
 
       {selectedCtxData && (
         <div ref={detailPanelRef}>

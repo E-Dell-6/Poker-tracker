@@ -73,12 +73,13 @@ export function sampleConfidence(hands) {
 
 export function ProfitValue({ bucket }) {
   if (!bucket || bucket.hands === 0) return <span className="hcb-value-empty">—</span>;
-  // Unlike bb100 (null when a bucket mixes currencies or has no bb-size
-  // data), totalProfitLoss is always a real number - it's already
-  // normalized to major units per-hand before summing (see
-  // statsEngine.js's bumpProfit). The only genuine "nothing to show" case
-  // left is a bucket with hands but literally no profit data recorded.
+  // totalProfitLoss is already normalized to major units per-hand before
+  // summing (see statsEngine.js's bumpProfit). It's null when the bucket
+  // mixes play chips with real money - there's no honest total to show.
   if (bucket.handsWithProfitData === 0) return <span className="hcb-value-empty">n/a</span>;
+  if (bucket.totalProfitLoss == null) {
+    return <span className="hcb-value-empty" title="Mixes play chips and real money">—</span>;
+  }
   return (
     <span className={`hcb-value-mono ${bucket.totalProfitLoss >= 0 ? 'hcb-value-pos' : 'hcb-value-neg'}`}>
       {formatSignedMajorUnits(bucket.totalProfitLoss, bucket.currency)}

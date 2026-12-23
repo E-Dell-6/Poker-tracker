@@ -49,6 +49,8 @@ const PlayerStatsSchema = new mongoose.Schema({
   aggPct: { type: Number, default: 0 },
   aggFactor: { type: Number, default: 0 },
 
+  // Null when the hands mix play chips with real money - see
+  // statsEngine.js's finalizeProfitLoss().
   totalProfitLoss: { type: Number, default: 0 },
   handsWithProfitData: { type: Number, default: 0 },
   bb100: { type: Number, default: null },

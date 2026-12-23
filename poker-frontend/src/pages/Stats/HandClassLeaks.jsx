@@ -11,6 +11,11 @@ import './HandClassLeaks.css';
 const LEAK_MIN_HANDS = 30;
 const LEAK_LIMIT = 15;
 
+// Total big blinds lost - the same "biggest total damage" ranking a net-$
+// sort gives, but comparable across stakes, and still available for a
+// bucket that mixes play chips with real money (which has no net $).
+const bbWon = ctxData => (ctxData.bb100 * ctxData.hands) / 100;
+
 function computeLeaks(byHandClass, contextFilter) {
   const leaks = [];
   // Combos that clear the sample floor regardless of sign - lets the empty
@@ -20,13 +25,13 @@ function computeLeaks(byHandClass, contextFilter) {
     for (const [ctxKey, ctxLabel] of CONTEXT_ORDER) {
       if (contextFilter !== 'all' && ctxKey !== contextFilter) continue;
       const ctxData = handData.contexts?.[ctxKey];
-      if (!ctxData || ctxData.hands < LEAK_MIN_HANDS || ctxData.handsWithProfitData === 0) continue;
+      if (!ctxData || ctxData.hands < LEAK_MIN_HANDS || ctxData.bb100 == null) continue;
       qualifying++;
-      if (ctxData.totalProfitLoss >= 0) continue;
+      if (ctxData.bb100 >= 0) continue;
       leaks.push({ token, category: handData.category, ctxKey, ctxLabel, ctxData });
     }
   }
-  leaks.sort((a, b) => a.ctxData.totalProfitLoss - b.ctxData.totalProfitLoss);
+  leaks.sort((a, b) => bbWon(a.ctxData) - bbWon(b.ctxData));
   return { leaks: leaks.slice(0, LEAK_LIMIT), qualifying };
 }
 

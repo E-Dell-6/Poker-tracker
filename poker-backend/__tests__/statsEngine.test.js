@@ -90,6 +90,26 @@ describe('computeStatsForHands: bb100 across mixed currencies', () => {
     // Every drill-down bucket goes through the same finalizer.
     expect(stats.positional[2]?.positions?.['BTN/SB']?.bb100).toBe(200);
   });
+
+  it('never sums play chips in with real money: net is null for a chips+USD slice', () => {
+    const hands = [
+      hand({ handIndex: 1, heroWins: true, heroFolds: false, showdown: false, profitLoss: 400 }),
+      hand({ handIndex: 2, heroWins: true, heroFolds: false, showdown: false, profitLoss: 4, stakes: '1/2', currency: 'CHIPS' }),
+    ];
+    const stats = computeStatsForHands(hands, matchHero());
+    expect(stats.totalProfitLoss).toBeNull();
+    expect(stats.positional[2]?.positions?.['BTN/SB']?.totalProfitLoss).toBeNull();
+  });
+
+  it('still reports net for a slice that is all play chips', () => {
+    const hands = [
+      hand({ handIndex: 1, heroWins: true, heroFolds: false, showdown: false, profitLoss: 4, stakes: '1/2', currency: 'CHIPS' }),
+      hand({ handIndex: 2, heroWins: false, heroFolds: true, showdown: false, profitLoss: -1, stakes: '1/2', currency: 'CHIPS' }),
+    ];
+    const stats = computeStatsForHands(hands, matchHero());
+    expect(stats.totalProfitLoss).toBe(3);
+    expect(stats.currency).toBe('CHIPS');
+  });
 });
 
 describe('computeStatsForHands: per-position hands/checkRaise/wsd/aggFactor (Study\'s postflop matrix)', () => {
@@ -177,6 +197,95 @@ describe('computeStatsForHands: cbTurn/cbRiver (barrel chain)', () => {
   it('does not count a cbTurn opportunity when the flop was checked (barrel chain broken)', () => {
     const stats = computeStatsForHands([barrelHand({ handIndex: 1, checksFlopInstead: true })], matchHero());
     expect(stats.cbTurn).toEqual(expect.objectContaining({ made: 0, opportunities: 0 }));
+  });
+});
+
+describe('computeStatsForHands: cbFlop', () => {
+  // Hero raises preflop (or Villain does, with heroIsPfa: false), the other
+  // calls, then `postflop` is appended as-is - each case picks its own flop
+  // action order. `extraPlayers` adds callers for multiway spots.
+  function cbetHand({ postflop, heroIsPfa = true, extraPlayers = [] }) {
+    const players = [
+      { seat: 1, name: 'Hero', stack: 40000, isDealer: true, isHero: true, isSittingOut: false, effectiveStackBB: 200, profitLoss: 100 },
+      { seat: 2, name: 'Villain', stack: 40000, isDealer: false, isHero: false, isSittingOut: false, effectiveStackBB: 200, profitLoss: -100 },
+      ...extraPlayers.map((name, i) => (
+        { seat: 3 + i, name, stack: 40000, isDealer: false, isHero: false, isSittingOut: false, effectiveStackBB: 200, profitLoss: 0 }
+      )),
+    ];
+    const [raiser, caller] = heroIsPfa ? ['Hero', 'Villain'] : ['Villain', 'Hero'];
+    const actions = [
+      { street: 'PREFLOP', actionType: 'POST_SB', player: 'Hero', amount: 100, potSizeAfter: 100 },
+      { street: 'PREFLOP', actionType: 'POST_BB', player: 'Villain', amount: 200, potSizeAfter: 300 },
+      ...extraPlayers.map(name => ({ street: 'PREFLOP', actionType: 'CALL', player: name, amount: 200, potSizeAfter: 0 })),
+      { street: 'PREFLOP', actionType: 'RAISE', player: raiser, amount: 600, potSizeAfter: 900 },
+      { street: 'PREFLOP', actionType: 'CALL', player: caller, amount: 400, potSizeAfter: 1300 },
+      ...extraPlayers.map(name => ({ street: 'PREFLOP', actionType: 'CALL', player: name, amount: 400, potSizeAfter: 0 })),
+      ...postflop.map(([street, actionType, player, amount = 0]) => ({ street, actionType, player, amount, potSizeAfter: 0 })),
+    ];
+    return {
+      handIndex: 1, stakes: '$1/$2', currency: 'USD',
+      players, actions,
+      board: { flop: ['7c', '2h', '3d'], turn: [], river: [] },
+      winners: ['Hero'],
+    };
+  }
+
+  const cbFlopOf = (hand) => computeStatsForHands([hand], matchHero()).cbFlop;
+
+  it('counts made when hero bets first to act', () => {
+    const hand = cbetHand({ postflop: [['FLOP', 'BET', 'Hero', 600], ['FLOP', 'FOLD', 'Villain']] });
+    expect(cbFlopOf(hand)).toEqual(expect.objectContaining({ made: 1, opportunities: 1 }));
+  });
+
+  it('counts made when it checks to hero and hero bets (in position)', () => {
+    const hand = cbetHand({ postflop: [['FLOP', 'CHECK', 'Villain'], ['FLOP', 'BET', 'Hero', 600], ['FLOP', 'FOLD', 'Villain']] });
+    expect(cbFlopOf(hand)).toEqual(expect.objectContaining({ made: 1, opportunities: 1 }));
+  });
+
+  it('counts a missed c-bet when it checks to hero and hero checks back', () => {
+    const hand = cbetHand({ postflop: [['FLOP', 'CHECK', 'Villain'], ['FLOP', 'CHECK', 'Hero']] });
+    expect(cbFlopOf(hand)).toEqual(expect.objectContaining({ made: 0, opportunities: 1 }));
+  });
+
+  it('counts a missed c-bet when hero checks first and villain bets', () => {
+    const hand = cbetHand({ postflop: [['FLOP', 'CHECK', 'Hero'], ['FLOP', 'BET', 'Villain', 600], ['FLOP', 'CALL', 'Hero', 600]] });
+    expect(cbFlopOf(hand)).toEqual(expect.objectContaining({ made: 0, opportunities: 1 }));
+  });
+
+  it('does not count the spot when villain leads out before hero acts', () => {
+    const hand = cbetHand({ postflop: [['FLOP', 'BET', 'Villain', 600], ['FLOP', 'RAISE', 'Hero', 1800], ['FLOP', 'FOLD', 'Villain']] });
+    expect(cbFlopOf(hand)).toEqual(expect.objectContaining({ made: 0, opportunities: 0 }));
+  });
+
+  it('does not count the spot when a multiway player bets before hero', () => {
+    const hand = cbetHand({
+      extraPlayers: ['Other'],
+      postflop: [['FLOP', 'CHECK', 'Villain'], ['FLOP', 'BET', 'Other', 600], ['FLOP', 'CALL', 'Hero', 600], ['FLOP', 'FOLD', 'Villain']],
+    });
+    expect(cbFlopOf(hand)).toEqual(expect.objectContaining({ made: 0, opportunities: 0 }));
+  });
+
+  it('does not count the spot when hero was not the preflop aggressor', () => {
+    const hand = cbetHand({ heroIsPfa: false, postflop: [['FLOP', 'CHECK', 'Villain'], ['FLOP', 'BET', 'Hero', 600], ['FLOP', 'FOLD', 'Villain']] });
+    expect(cbFlopOf(hand)).toEqual(expect.objectContaining({ made: 0, opportunities: 0 }));
+  });
+
+  it('mirrors the in-position c-bet into the flop texture bucket', () => {
+    const hand = cbetHand({ postflop: [['FLOP', 'CHECK', 'Villain'], ['FLOP', 'BET', 'Hero', 600], ['FLOP', 'FOLD', 'Villain']] });
+    const stats = computeStatsForHands([hand], matchHero());
+    const [textureBucket] = Object.values(stats.byFlopTexture);
+    expect(textureBucket.cbFlop).toEqual(expect.objectContaining({ made: 1, opportunities: 1 }));
+  });
+
+  it('keeps the barrel chain alive after an in-position flop c-bet', () => {
+    const hand = cbetHand({
+      postflop: [
+        ['FLOP', 'CHECK', 'Villain'], ['FLOP', 'BET', 'Hero', 600], ['FLOP', 'CALL', 'Villain', 600],
+        ['TURN', 'CHECK', 'Villain'], ['TURN', 'BET', 'Hero', 800], ['TURN', 'FOLD', 'Villain'],
+      ],
+    });
+    const stats = computeStatsForHands([hand], matchHero());
+    expect(stats.cbTurn).toEqual(expect.objectContaining({ made: 1, opportunities: 1 }));
   });
 });
 

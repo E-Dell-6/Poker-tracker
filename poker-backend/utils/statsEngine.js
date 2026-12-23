@@ -767,6 +767,8 @@ function classifyHeroPreflopMatrixDecision(hand, name, positionMap) {
   return decisions;
 }
 
+const isBetOrRaise = a => a.actionType === 'BET' || a.actionType === 'RAISE';
+
 // textureBucket = a { cbFlop, foldToCbFlop, checkRaise } bucket for this
 // hand's flop wetness (or null) - only ever touched for flop-street action,
 // since texture is a flop-only concept. Kept separate from groupBuckets
@@ -775,15 +777,15 @@ function classifyHeroPreflopMatrixDecision(hand, name, positionMap) {
 function accumulatePostflop(hand, name, wasPreflopAggressor, acc, posStats, groupBuckets, textureBucket) {
   const sinks = [acc, posStats, ...groupBuckets];
   const streets = ['FLOP', 'TURN', 'RIVER'];
-  let cbTracked = false; // only count cbFlop/foldToCbFlop opportunity once
   let stillIn = true;
 
   // Barrel-chain c-bet (flop -> turn -> river, the "Postflop matrix"
   // C-Bet Turn/River columns): each street's c-bet opportunity is gated on
   // having MADE the c-bet on the street immediately before it ("did you
   // fire again"), not just on ever having been the preflop aggressor.
-  // FLOP's own gate stays exactly the existing wasPreflopAggressor check;
-  // this only extends the SAME idea forward one street at a time.
+  // FLOP's own gate is the wasPreflopAggressor check; this only extends
+  // the SAME idea forward one street at a time. On every street, the spot
+  // only counts if `name` gets to act before anyone else bets.
   let barrelAlive = wasPreflopAggressor;
 
   // Whoever bet/raised last, on any street so far (including preflop) -
@@ -835,19 +837,25 @@ function accumulatePostflop(hand, name, wasPreflopAggressor, acc, posStats, grou
       if (firstAction.actionType === 'BET') bump(sinks, 'probe', 'made');
     }
 
+    // C-bet spot: `name` holds the barrel coming into this street AND gets
+    // to act before anyone else bets - first to act, or checked to. If
+    // someone else leads out first, it's not a c-bet spot at all.
+    const nameFirstIdx = streetActions.findIndex(a => a.player === name);
+    const cbetSpot = barrelAlive && nameFirstIdx !== -1 &&
+      !streetActions.slice(0, nameFirstIdx).some(isBetOrRaise);
+    const cbetMade = cbetSpot && isBetOrRaise(streetActions[nameFirstIdx]);
+    if (cbetSpot) {
+      bump(sinks, cbetKey, 'opportunities');
+      if (isFlop && textureBucket) textureBucket.cbFlop.opportunities++;
+      if (cbetMade) {
+        bump(sinks, cbetKey, 'made');
+        if (isFlop && textureBucket) textureBucket.cbFlop.made++;
+      }
+    }
+
     for (let i = 0; i < streetActions.length; i++) {
       const a = streetActions[i];
       const isPlayer = a.player === name;
-
-      if (!cbTracked && barrelAlive) {
-        cbTracked = true;
-        bump(sinks, cbetKey, 'opportunities');
-        if (isFlop && textureBucket) textureBucket.cbFlop.opportunities++;
-        if (firstAction.player === name && (firstAction.actionType === 'BET' || firstAction.actionType === 'RAISE')) {
-          bump(sinks, cbetKey, 'made');
-          if (isFlop && textureBucket) textureBucket.cbFlop.made++;
-        }
-      }
 
       if (isPlayer) {
         if (a.actionType === 'FOLD') {
@@ -896,8 +904,7 @@ function accumulatePostflop(hand, name, wasPreflopAggressor, acc, posStats, grou
     // only if `name` actually fired this street's c-bet (not merely had
     // the opportunity); the global aggressor/bet-seen flags update from
     // this street's real action log, independent of `name`.
-    barrelAlive = cbTracked && firstAction.player === name && (firstAction.actionType === 'BET' || firstAction.actionType === 'RAISE');
-    cbTracked = false; // reset per street - it's a "counted once THIS street" guard, not hand-wide
+    barrelAlive = cbetMade;
     let streetHadBet = false;
     for (const a of streetActions) {
       if (a.actionType === 'BET' || a.actionType === 'RAISE') {
@@ -1224,9 +1231,14 @@ const PROFIT_FIELD_KEYS = new Set(['totalProfitLoss', 'handsWithProfitData', 'bb
 // totalProfitLoss figure, which really is a mixed-unit sum when a slice
 // spans currencies, so a null tells the consumer not to print a $ symbol
 // it can't justify.
+//
+// Play chips are never summed in with real money: a slice that spans
+// CHIPS and USD/CAD has no honest net figure, so totalProfitLoss is null
+// there (consumers show nothing) rather than a chips-plus-dollars total.
 function finalizeProfitLoss(sink) {
+  const mixesChipsAndMoney = sink.currencies.has('CHIPS') && sink.currencies.size > 1;
   return {
-    totalProfitLoss: Math.round(sink.totalProfitLoss * 100) / 100,
+    totalProfitLoss: mixesChipsAndMoney ? null : Math.round(sink.totalProfitLoss * 100) / 100,
     handsWithProfitData: sink.handsWithProfitData,
     bb100: sink.handsWithBbData > 0
       ? Math.round((sink.bbUnitsWon / sink.handsWithBbData) * 100 * 100) / 100

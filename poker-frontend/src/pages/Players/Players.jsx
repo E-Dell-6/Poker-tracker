@@ -239,7 +239,7 @@ export function Players() {
                           <TableCell align="right"><span className="ui-table-value-mono">{stat?.pfr?.opportunities ? `${stat.pfr.pct}%` : '—'}</span></TableCell>
                           <TableCell align="right"><span className="ui-table-value-mono">{stat?.threeBet?.opportunities ? `${stat.threeBet.pct}%` : '—'}</span></TableCell>
                           <TableCell align="right">
-                            {stat?.handsWithProfitData
+                            {stat?.handsWithProfitData && stat.totalProfitLoss != null
                               ? (
                                 <span className={`ui-table-value-mono ${stat.totalProfitLoss >= 0 ? 'ui-table-value-pos' : 'ui-table-value-neg'}`}>
                                   {stat.currency ? formatSignedMajorUnits(stat.totalProfitLoss, stat.currency) : `${stat.totalProfitLoss >= 0 ? '+' : ''}${stat.totalProfitLoss}`}

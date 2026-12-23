@@ -92,7 +92,7 @@ export function StudyLayout() {
   const subtitle = stats?.totalHands
     ? [
         `${stats.totalHands.toLocaleString()} hands analysed`,
-        stats.handsWithProfitData > 0 ? `net ${formatSignedMajorUnits(stats.totalProfitLoss, stats.currency)}` : null,
+        stats.handsWithProfitData > 0 && stats.totalProfitLoss != null ? `net ${formatSignedMajorUnits(stats.totalProfitLoss, stats.currency)}` : null,
         stats.lastComputedAt ? `updated ${new Date(stats.lastComputedAt).toLocaleDateString()}` : null
       ].filter(Boolean).join(' · ')
     : undefined;
