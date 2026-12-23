@@ -4,6 +4,9 @@ import { handMatchesFilter } from '../utils/handFilters.js';
 import { getPositionMap } from '../utils/statsEngine.js';
 import { CENTS_CURRENCIES, parseBigBlind } from '../utils/blinds.js';
 import { classifyHoleCards } from '../utils/handClass.js';
+import {
+  parseCardTerms, cardTermsExpr, suitednessExpr, boardCardsExpr, HERO_CARDS_EXPR,
+} from '../utils/cardQuery.js';
 import { BSON } from 'mongodb';
 import HandLedger from '../model/HandLedger.js';
 import UserModel from '../model/User.js';
@@ -132,26 +135,30 @@ export async function sessionHands(userId, sessionId) {
   return session.hands ?? [];
 }
 
-// Cross-session hand search backing the History page's search menu.
-// Narrows candidates in Mongo first (userId, gameType, and - when hole
-// cards were picked - a $elemMatch requiring the hero's holeCards be a
-// superset of the selection), then finishes filtering in JS using the
-// same predicates as the per-session filter bar. Card matching is plain
-// containment ("hero held these cards"), which works unchanged for PLO's
-// 4-card hands: an NLH hand simply can't match once more than 2 cards are
-// selected, since its holeCards array only ever has 2 entries.
-export async function searchHands(userId, { gameType, result, filter, position, holeCards, handClass, limit }) {
+// Cross-session hand search backing the History page's search bar and the
+// filter menu. Narrows candidates in Mongo first (session filters, hole
+// cards, board), then finishes filtering in JS using the same predicates as
+// the per-session filter bar.
+//
+// `holeCards` and `board` are comma-separated terms, each an exact card or
+// a bare rank (see utils/cardQuery.js). Matching is containment ("hero held
+// these cards"), which works unchanged for PLO's 4-card hands; `suited`
+// ('s' or 'o') further limits it to two-card hands of that kind. The board
+// matches in any order on any street, on either runout of a run-it-twice
+// hand. Returns { error: 'invalid-cards' } for terms that aren't cards.
+export async function searchHands(userId, { gameType, result, filter, position, holeCards, suited, board, stakes, starred, handClass, limit }) {
   const wantedClass = handClass ? String(handClass).trim() : null;
-  const heroCards = (holeCards || '')
-    .split(',')
-    .map(c => c.trim())
-    .filter(Boolean)
-    .map(c => c[0]?.toUpperCase() + c[1]?.toLowerCase());
+  const heroTerms = parseCardTerms(holeCards);
+  const boardTerms = parseCardTerms(board);
+  if (!heroTerms || !boardTerms) return { error: 'invalid-cards' };
 
   const cap = Math.min(Number(limit) || 100, 300);
 
   const matchStage = { userId: new mongoose.Types.ObjectId(userId) };
   if (gameType && gameType !== 'All') matchStage.gameType = gameType;
+  if (starred === 'true') matchStage.starred = true;
+  // A session's stakes are its first hand's - same rule as listPaginated.
+  if (stakes) matchStage['hands.0.stakes'] = String(stakes);
 
   const pipeline = [
     { $match: matchStage },
@@ -159,15 +166,15 @@ export async function searchHands(userId, { gameType, result, filter, position, 
     { $unwind: '$hands' },
   ];
 
-  if (heroCards.length > 0) {
-    pipeline.push({
-      $match: {
-        'hands.players': {
-          $elemMatch: { isHero: true, holeCards: { $all: heroCards } },
-        },
-      },
+  const cardConditions = [];
+  if (heroTerms.length > 0) cardConditions.push(cardTermsExpr(HERO_CARDS_EXPR, heroTerms));
+  if (suited === 's' || suited === 'o') cardConditions.push(suitednessExpr(HERO_CARDS_EXPR, suited));
+  if (boardTerms.length > 0) {
+    cardConditions.push({
+      $or: ['$hands.board', '$hands.secondBoard'].map(path => cardTermsExpr(boardCardsExpr(path), boardTerms)),
     });
   }
+  if (cardConditions.length > 0) pipeline.push({ $match: { $expr: { $and: cardConditions } } });
 
   pipeline.push({ $sort: { 'hands.datePlayed': -1 } });
   // Safety ceiling on candidates pulled into Node before the JS-only

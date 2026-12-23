@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Camera, X, Star, Plus, Upload, FileUp, FolderUp } from "lucide-react";
 import { Layout } from "../../components/Layout";
 import { useIsLoggedIn } from "../../hooks/useIsLoggedIn";
@@ -7,10 +7,14 @@ import { useImport } from "../../context/ImportContext";
 import { ImportLogCta } from "../../components/ui/ImportLogCta";
 import { SessionLog } from "../../components/SessionLog";
 import { HandSearchMenu } from "../../components/HandSearchMenu";
+import { CardSearchBar } from "../../components/CardSearchBar";
 import { Tabs } from "../../components/ui/Tabs";
 import { Pagination } from "../../components/ui/Pagination";
 import { SessionListSkeleton } from "./SessionListSkeleton";
+import { HandSearchResults } from "./HandSearchResults";
 import { formatSignedMajorUnits } from "../../utils/formatMoney";
+import { MAX_BOARD_CARDS, MAX_HOLE_CARDS, parseCardQuery } from "../../utils/cardQuery";
+import { searchHands } from "../../api/handSearch";
 import { uploadImage } from "../../api/uploads";
 import { getPeople, createPerson } from "../../api/people";
 import { getSessions, getSessionStakes, mapSessionPlayer, updateSession } from "../../api/sessions";
@@ -18,6 +22,7 @@ import "./History.css";
 
 const gameFilters = ["All", "NLH", "PLO", "Heads-Up"];
 const PAGE_SIZE = 50;
+const HAND_SEARCH_LIMIT = 200;
 
 // What the file picker will let you select.
 //
@@ -244,6 +249,51 @@ export function History() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, selectedGame, selectedStakes, showStarredSessions, uploadStatus]);
 
+  // Card search. The applied search lives in the URL, so opening a hand in
+  // the replayer and coming back restores it. While one is active its
+  // matching hands replace the session list, under the same game, stakes
+  // and starred filters.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const holeText = searchParams.get("cards") ?? "";
+  const boardText = searchParams.get("board") ?? "";
+  const isCardSearch = Boolean(holeText || boardText);
+  // null while loading, otherwise { hands } or { error }.
+  const [cardResults, setCardResults] = useState(null);
+
+  useEffect(() => {
+    setCardResults(null);
+    if (!isCardSearch) return undefined;
+    const hole = parseCardQuery(holeText, { max: MAX_HOLE_CARDS, allowSuited: true });
+    const board = parseCardQuery(boardText, { max: MAX_BOARD_CARDS });
+    // Only reachable from a hand-edited URL: the search bar won't submit
+    // text it can't read, and shows the reason under the box.
+    if (hole.error || board.error) {
+      setCardResults({ error: hole.error || board.error });
+      return undefined;
+    }
+
+    let cancelled = false;
+    searchHands({
+      gameType: selectedGame !== "All" ? selectedGame : undefined,
+      stakes: selectedStakes !== "All" ? selectedStakes : undefined,
+      starred: showStarredSessions,
+      holeCards: hole.cards.join(","),
+      suited: hole.suited,
+      board: board.cards.join(","),
+      limit: HAND_SEARCH_LIMIT,
+    })
+      .then((hands) => { if (!cancelled) setCardResults({ hands }); })
+      .catch((err) => { if (!cancelled) setCardResults({ error: err.message }); });
+    return () => { cancelled = true; };
+  }, [isCardSearch, holeText, boardText, selectedGame, selectedStakes, showStarredSessions, uploadStatus]);
+
+  const handleCardSearch = ({ holeCards, board }) => {
+    const next = {};
+    if (holeCards) next.cards = holeCards;
+    if (board) next.board = board;
+    setSearchParams(next);
+  };
+
   // Options for the stakes filter <select> - fetched once (and again after
   // an upload, in case it introduced a new stakes level), not per
   // page/filter change.
@@ -380,6 +430,10 @@ export function History() {
           className="visually-hidden-input"
         />
 
+        {isLoggedIn !== false && (
+          <CardSearchBar holeCards={holeText} board={boardText} onSearch={handleCardSearch} />
+        )}
+
         <div className="filter-bar">
           <div className="filter-bar-primary">
             <Tabs options={gameFilters} active={selectedGame} onChange={handleGameChange} />
@@ -422,7 +476,21 @@ export function History() {
           </div>
         </div>
         <hr />
-        {loading ? (
+        {isCardSearch && isLoggedIn !== false ? (
+          cardResults === null ? (
+            <SessionListSkeleton />
+          ) : cardResults.error ? (
+            <div className="no-sessions"><p>{cardResults.error}</p></div>
+          ) : (
+            <HandSearchResults
+              results={cardResults.hands}
+              limit={HAND_SEARCH_LIMIT}
+              onHandClick={(hand, session) =>
+                navigate("/hand-replay", { state: { hand, session } })
+              }
+            />
+          )
+        ) : loading ? (
           <SessionListSkeleton />
         ) : sessions.length === 0 && isLoggedIn === false ? (
           <ImportLogCta />

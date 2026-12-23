@@ -1,0 +1,43 @@
+.card-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.card-search-field {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+/* Level with the inputs, past the label row above them. */
+.card-search-actions {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: calc(var(--leading-base) + var(--space-2) + 2px);
+}
+
+.card-search-suggestion {
+  margin-top: var(--space-1);
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.card-search-suggestion:focus-visible {
+  outline: none;
+  border-radius: var(--radius-xs);
+  box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 600px) {
+  .card-search-field { flex-basis: 100%; }
+  .card-search-actions { padding-top: 0; }
+}

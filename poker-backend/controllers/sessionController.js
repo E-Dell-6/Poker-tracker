@@ -60,8 +60,9 @@ export async function getSessionHands(req, res) {
 export async function searchHands(req, res) {
   try {
     const userId = req.body.userId;
-    const { gameType, result, filter, position, holeCards, handClass, limit } = req.query;
-    const matches = await sessionService.searchHands(userId, { gameType, result, filter, position, holeCards, handClass, limit });
+    const { gameType, result, filter, position, holeCards, suited, board, stakes, starred, handClass, limit } = req.query;
+    const matches = await sessionService.searchHands(userId, { gameType, result, filter, position, holeCards, suited, board, stakes, starred, handClass, limit });
+    if (matches.error === 'invalid-cards') return res.status(400).json({ error: "Cards must look like Ah, or A for any ace" });
     res.json(matches);
   } catch (error) {
     res.status(500).json({ error: "Failed to search hands", details: error.message });

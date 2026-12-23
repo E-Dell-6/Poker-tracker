@@ -1,0 +1,76 @@
+.hand-results-count {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.hand-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hand-results-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hand-results-row:hover {
+  border-color: var(--color-accent-border);
+}
+
+.hand-results-row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.hand-results-meta,
+.hand-results-none {
+  color: var(--color-text-muted);
+}
+
+.hand-results-meta:first-child {
+  min-width: 80px;
+}
+
+.hand-results-cards {
+  display: inline-flex;
+  gap: var(--space-1);
+  min-width: 64px;
+}
+
+.hand-results-cards img {
+  width: 28px;
+  height: auto;
+  background: #fff;
+  border-radius: 4px;
+}
+
+.hand-results-boards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.hand-results-game {
+  margin-left: auto;
+}
+
+.hand-results-pot {
+  font-weight: var(--weight-semibold);
+}
