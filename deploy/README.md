@@ -9,6 +9,7 @@ This VPS is 64.68.204.223 (Ubuntu 24.04). The live layout:
 | Database | `mongod.service`, 127.0.0.1:27017 only |
 | Secrets | `/etc/pokerflow/backend.env` (root, 600) |
 | Uploaded images, import staging | `/var/lib/pokerflow/` |
+| GTO preflop charts (gitignored, copied by hand) | `/srv/pokerflow/poker-backend/data/gto-*.bin.br` |
 | Backups | `/var/backups/pokerflow/`, nightly at 03:30, kept 14 days |
 | TLS | Let's Encrypt, auto-renewed by `certbot.timer` |
 
@@ -27,6 +28,12 @@ cat /srv/pokerflow/REVISION          # which commit is live
 ```
 
 To pause auto-deploy, comment out the `auto-deploy.sh` line with `crontab -e`.
+
+**GTO charts.** The chart file that the gto-scraper's `export_webapp.py` builds is never committed, so a push doesn't carry it. Copy it into place by hand. Deploys leave it alone, and the API picks it up on first use, with no restart needed. Without it, `/api/gto/*` answers 503.
+
+```bash
+scp gto-preflop-6max-100bb.bin.br edell@64.68.204.223:/srv/pokerflow/poker-backend/data/
+```
 
 ## First-time setup
 

@@ -42,10 +42,24 @@ echo "==> Copying to $TARGET"
 # No --delete for the SPA: an open tab still running the previous build may
 # lazy-load one of its old hashed chunks, so they're kept. They're small.
 rsync -a "$BUILD/poker-frontend/dist/" "$TARGET/www/"
+# The GTO chart file is gitignored and copied to the server by hand (see
+# README), so it's never in the build and --delete would remove it. The
+# exclude below keeps it; the copy set aside here is the backstop.
+GTO=$TARGET/poker-backend/data/gto-preflop-6max-100bb.bin.br
+if [[ -f $GTO ]]; then cp -p "$GTO" "$BUILD/gto-kept.bin.br"; fi
 # uploads/ is the symlink to live data (and the repo carries a few dev images
 # there). Tests aren't needed at runtime.
 rsync -a --delete --exclude=/uploads --exclude=/__tests__ \
+  --exclude='/data/gto-*.bin.br' \
   "$BUILD/poker-backend/" "$TARGET/poker-backend/"
+if [[ -f $BUILD/gto-kept.bin.br && ! -f $GTO ]]; then
+  echo "Warning: the sync removed the GTO chart file. Putting it back." >&2
+  mkdir -p "${GTO%/*}"
+  cp -p "$BUILD/gto-kept.bin.br" "$GTO"
+fi
+if [[ ! -f $GTO ]]; then
+  echo "Warning: no $GTO, so the GTO charts will answer 503. Copy it over (see deploy/README.md)."
+fi
 echo "$REV" > "$TARGET/REVISION"
 
 echo "==> Restarting poker-backend"
